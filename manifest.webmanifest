@@ -1,0 +1,29 @@
+{
+ "name": "革の計算と在庫",
+ "short_name": "革の計算",
+ "description": "レザークラフト用の無料ツール（必要な革・コバ・糸の計算、写真で面積測定、型紙の配置、在庫管理）",
+ "lang": "ja",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#3b2317",
+ "theme_color": "#3b2317",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

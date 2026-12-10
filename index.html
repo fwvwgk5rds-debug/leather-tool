@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>革の計算と在庫</title>
+<meta name="theme-color" content="#3b2317">
+<meta name="description" content="レザークラフト用の無料ツール。型紙から必要な革・コバ・糸を計算し、写真で革の面積を測り、在庫を管理します。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="革の計算と在庫">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 工房の道具。静かで実用的、数字がはっきり読める
+   IDEA: 作業台に置いた革の型紙と、ステッチの入った革片
+   PICTURE: 選んだパーツを革片として描き、コバとステッチ線（目打ち間隔）を実寸比で見せる
+   COLOUR and TYPE: 白地、こげ茶の帯、ヌメ革のタン、蝋引き糸の黄。Zen Kaku Gothic New
+   LAYOUT: 上に帯とタブ、左にパーツ表、右に大きな結果と革片の図。600px以下は縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15100c);--ink:light-dark(#24170f,#f1e7dc);--mut:light-dark(#76655a,#b3a294);--line:light-dark(#e6dbd1,#3a2c22);--soft:light-dark(#f8f3ee,#1e1611);--hide:light-dark(#3b2317,#251710);--tan:#c4874a;--tan2:light-dark(#a86c33,#d99a5c);--thread:#f0c02f;--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header{background:var(--hide);color:#f6ece2;padding-bottom:0}
+header h1{margin:0 0 4px;font-size:clamp(26px,4vw,36px);line-height:1.1;font-weight:700}
+header p{margin:0 0 18px;color:#d8c4b3;font-size:15px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs a{color:#e8d6c6;text-decoration:none;padding:12px 20px;border-radius:10px 10px 0 0;font-weight:500;min-height:44px}
+.tabs a[aria-current]{background:var(--bg);color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:20px;margin:0 0 10px}
+.note{color:var(--mut);font-size:13px;margin:6px 0 0}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--mut);font-weight:500;text-align:start;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:4px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:end}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 9px;min-height:44px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--tan2);outline-offset:1px}
+input[type=number]{text-align:end}
+tr.sel td{background:var(--soft)}
+.asmwrap{background:light-dark(#fff,#120d0a);border:1px solid var(--line);border-radius:12px;height:min(62vh,560px);touch-action:none}.asmwrap svg{width:100%;height:100%;display:block}
+#asmPal button{font-size:14px;padding:6px 10px;min-height:40px}
+.stk{border-top:1px solid var(--line)}
+.it-t{width:64px;height:52px;border-radius:8px;overflow:hidden;background:#e8e4de;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;grid-row:span 1}.it-t img{width:100%;height:100%;object-fit:contain}.it-t span{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--tan)}
+.it{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+.it-m b{font-size:16px}.it-m .note{margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it-d{text-align:end;white-space:nowrap}.it-d b{font-size:22px;font-variant-numeric:tabular-nums}.it-d .note{margin:0}
+.it-a{display:flex;gap:6px}.it-a .btn,.it-a button{min-height:38px;padding:4px 12px;font-size:14px}
+@media(max-width:600px){.it{grid-template-columns:56px minmax(0,1fr) auto}.it-t{width:56px;height:46px}.it-a{grid-column:2/-1;justify-content:flex-end}}
+.seg{gap:6px}.seg button{flex:1 1 auto;padding:8px 10px}.seg button.on{background:var(--hide);color:#fff;border-color:var(--hide)}
+.pvnav{justify-content:space-between;margin-top:14px}.pvnav span{font-weight:500;font-size:14px;text-align:center;flex:1}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.thumb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;width:112px;min-height:auto;font-size:12px;font-weight:400;background:var(--bg)}
+.thumb.on{border-color:var(--tan2);box-shadow:inset 0 0 0 2px var(--tan2)}
+.thumb svg{width:96px;height:72px}.thumb span{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dxfp{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px}
+.dxfp .fig{background:light-dark(#fff,#120d0a);border:1px solid var(--line)}
+#dxfLayers select{min-height:40px;padding:6px}
+#pt{table-layout:fixed;min-width:770px}
+@media(min-width:901px){#vCalc>.grid{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}}
+#pt th{font-size:12px;line-height:1.25;vertical-align:bottom}
+#pt input{font-size:14px;padding:6px 6px}
+#pt input::placeholder{font-size:12px}
+#pt input[data-k="th"]{padding:6px 4px}
+#pt textarea{font-size:13px;line-height:1.3;padding:5px 7px;resize:none;display:block;min-height:44px;height:auto;overflow:hidden}
+@media(max-width:600px){#pt{table-layout:auto;min-width:0}#pt colgroup{display:none}#pt textarea{font-size:14px}}
+button{font:inherit;font-weight:500;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button.pri{background:var(--hide);color:#fff;border-color:var(--hide)}
+button.x{min-width:44px;padding:0;background:none;border:0;color:var(--mut);font-size:20px}
+button.danger{color:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.set{align-items:end;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:18px;padding:14px;background:var(--soft);border-radius:12px}
+label{display:block;font-size:13px;color:var(--mut)}
+label input,label select{margin-top:3px;color:var(--ink)}
+.card{background:var(--soft);border-radius:16px;padding:20px;position:sticky;top:12px}
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big b{font-size:clamp(40px,7vw,56px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.big span{font-size:17px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 4px;font-variant-numeric:tabular-nums}
+.kv dt{color:var(--mut);font-size:14px}.kv dd{margin:0;text-align:end;white-space:nowrap;font-weight:500}
+.fig{position:relative;min-height:240px;margin-top:14px;border-radius:12px;background:light-dark(#fff,#120d0a)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.stat{display:flex;gap:24px;flex-wrap:wrap;margin:6px 0 16px}
+.stat div b{display:block;font-size:28px;font-variant-numeric:tabular-nums}
+.stat div span{font-size:13px;color:var(--mut)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;background:var(--soft);padding:16px;border-radius:12px}
+.form .wide{grid-column:1/-1}
+.empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.low{color:var(--warn);font-weight:700}
+.stage{position:relative;background:var(--soft);border-radius:12px;padding:8px;display:flex;justify-content:center}
+#ph{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;touch-action:none;cursor:crosshair;border-radius:6px}
+#loupe{position:absolute;top:16px;left:16px;width:128px;height:128px;border-radius:50%;border:3px solid #f0c02f;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;background:#000}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:clamp(24px,5vw,48px);text-align:center}
+.drop.over{border-color:var(--tan2);background:var(--soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-weight:500;font-size:16px;cursor:pointer}
+.btn.pri{background:var(--hide);color:#fff;border-color:var(--hide)}
+.tips{text-align:start;display:inline-block;color:var(--mut);margin:18px 0 0;padding-left:1.2em}
+.step{font-weight:700;margin:0 0 10px;font-size:17px}
+input[type=range]{border:0;padding:0;accent-color:var(--tan2)}
+input[type=checkbox]{width:22px;min-height:22px;margin:0;accent-color:var(--tan2)}
+.chk{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;font-size:14px!important}
+button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.big b{transition:color .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>革の計算と在庫</h1>
+<p>型紙パーツから必要な革の量・コバの長さ・糸の長さを出して、手持ちの革を管理します。</p>
+<button id="inst" hidden style="margin:0 0 16px;background:#f0c02f;color:#24170f;border-color:#f0c02f">デスクトップアプリとしてインストール</button>
+<nav class="tabs"><a href="#calc" id="tCalc">パーツ計算</a><a href="#asm" id="tAsm">組み立て</a><a href="#photo" id="tPhoto">写真で測る</a><a href="#layout" id="tLayout">配置</a><a href="#stock" id="tStock">革の在庫</a></nav>
+</div></header>
+
+<main class="band"><div class="wrap">
+<section id="vCalc">
+<div class="grid">
+<div>
+<div class="set patbar" style="margin:0 0 16px">
+<label>型紙<select id="cpPat"></select></label>
+<label>型紙の名前<input id="cpPatName" placeholder="例：名刺入れ"></label>
+<div class="row" style="grid-column:1/-1;margin:0"><button id="cpPatSave">今の型紙を保存</button><button id="cpPatRen">名前を変更</button><button id="cpPatDel" class="danger">選んだ型紙を削除</button></div>
+<p class="note" id="cpPatInfo" style="grid-column:1/-1;margin:0">名前を変えると、パーツ名の頭の部分も一緒に変わります。</p>
+</div>
+<h2>型紙パーツ</h2>
+<div class="scroll"><table class="stack" id="pt">
+<colgroup><col style="width:110px"><col style="width:66px"><col style="width:66px"><col style="width:56px"><col style="width:52px"><col style="width:64px"><col style="width:70px"><col style="width:60px"><col style="width:72px"><col style="width:40px"><col style="width:44px"></colgroup>
+<thead><tr><th>パーツ名</th><th class="n">幅<br>mm</th><th class="n">高さ<br>mm</th><th class="n">角R<br>mm</th><th class="n">枚数</th><th class="n">外周<br>mm</th><th class="n">縫う長さ<br>mm</th><th class="n">厚み<br>mm</th><th>縫い<br>合わせ</th><th>コバ</th><th></th></tr></thead>
+<tbody id="pb"></tbody>
+</table></div>
+<div class="thumbs" id="thumbs" aria-label="パーツの形の一覧"></div>
+<p class="note" id="sampleNote">サンプル：二つ折り財布のパーツ例です。書き換えて使ってください。</p>
+<p class="note">外周：空欄なら幅・高さ・角Rから計算（曲線の多い型紙はレザークラフトCADで測った外周を入れると正確です）。縫う長さ：空欄＝縫い代の位置で全周を自動計算、0＝縫わない、数字＝その長さだけ縫う。縫い合わせ：同じ記号（A〜D）のパーツは重ねて1本の縫い目で縫うとみなし、一番長い縫い線の分だけ糸と穴数を数えます。「個別」は1枚ずつ、「なし」は縫いません。コバ：チェックを外すと、そのパーツのコバは合計に数えません（貼り合わせて片方だけ磨く、ヘリ返しなど）。</p>
+<div class="row"><button id="add">＋ パーツを追加</button><label class="btn" for="dxfFile">DXFを読み込む</label><button id="clr">すべて消す</button></div>
+<input type="file" id="dxfFile" accept=".dxf,.DXF" hidden>
+<div id="dxfPanel" class="dxfp" hidden>
+<h2>DXFの読み込み <span class="note" id="dxfName"></span></h2>
+<div class="fig" style="min-height:300px"><svg id="dxfSvg" role="img" aria-label="型紙のプレビュー"></svg></div>
+<p class="note">黒＝裁断線、茶の点線＝ヘリ返し、黄色の点線＝縫い線、灰色＝無視する線。役割が違っていたら下で切り替えてください。</p>
+<table id="dxfLayers"><thead><tr><th>レイヤー</th><th class="n">線の長さ</th><th>役割</th></tr></thead><tbody id="dxfLb"></tbody></table>
+<p class="note" id="dxfSum"></p>
+<div class="row"><button class="pri" id="dxfRep">パーツ表を置き換える</button><button id="dxfApp">パーツ表に追加</button><button id="dxfClose">閉じる</button></div>
+</div>
+
+<div class="set">
+<label>ロス率 %<input type="number" id="sLoss" min="0" max="200" step="1"></label>
+<label>縫い代 mm<select id="sMarSel"></select><input type="number" id="sMar" min="0" step="0.5" hidden placeholder="縫い代を入力"></label>
+<label>菱目ピッチ mm<select id="sPitchSel"></select><input type="number" id="sPitch" min="1" step="0.01" hidden placeholder="ピッチを入力"></label>
+<label>革の厚み mm<select id="sThSel"></select><input type="number" id="sTh" min="0" step="0.1" hidden placeholder="厚みを入力"></label>
+<label>縫い線<select id="sStsrc"><option value="auto">縫い代から自動（全周）</option><option value="dxf">DXFの縫い線を使う</option></select></label>
+<label>糸の計算<select id="sTmode"><option value="coef">倍率で計算</option><option value="auto">厚みから自動計算</option></select></label>
+<label>糸の倍率<input type="number" id="sCoef" min="1" step="0.1"></label>
+<label>糸の余り（片側）cm<input type="number" id="sExtra" min="0" step="1"></label>
+</div>
+<p class="note">縫い代はコバから縫い線までの幅です。「厚みから自動計算」では、重なる革の厚みの合計から糸の長さを出します（縫う長さ×2×(1＋厚み÷ピッチ)×1.1）。革の厚みは、空欄なら「使う革」の厚み、それもなければ1.5mmを使います。パーツ表の「厚み」で、パーツごとに変えられます。ロス率は型紙の取り都合・傷よけ分の上乗せ（目安20〜30%）。糸は「縫う長さ×倍率＋両端の余り（縫い線1本ごと）」で計算します（平縫いの目安は4倍）。</p>
+</div>
+
+<aside class="card" aria-live="polite">
+<div class="big"><b id="rDs">0</b><span>DS 必要</span></div>
+<div class="note" id="rSub"></div>
+<dl class="kv">
+<dt>型紙の合計面積</dt><dd id="rRaw"></dd>
+<dt>コバの長さ（合計）</dt><dd id="rKoba"></dd>
+<dt>縫う長さ（合計）</dt><dd id="rSt"></dd>
+<dt>菱目の穴数（目安）</dt><dd id="rHoles"></dd>
+<dt>糸の長さ</dt><dd id="rThread"></dd>
+<dt>革代</dt><dd id="rCost"></dd>
+</dl>
+<div class="row" style="margin-top:6px">
+<label style="flex:1 1 180px">使う革<select id="src"></select></label>
+<label style="flex:0 1 120px" id="priceWrap">単価 円/DS<input type="number" id="price" min="0" step="1"></label>
+</div>
+<div class="row"><button class="pri" id="use" hidden>在庫から差し引く</button><button id="copy">結果をコピー</button><span class="note" id="msg"></span></div>
+<div class="row pvnav"><button id="pvPrev" aria-label="前のパーツ">◀ 前へ</button><span id="pvIdx"></span><button id="pvNext" aria-label="次のパーツ">次へ ▶</button></div>
+<div class="fig" id="fig"><svg id="pv" role="img" aria-label="選んだパーツの図"></svg></div>
+<p class="note" id="pvNote"></p>
+</aside>
+</div>
+</section>
+
+<section id="vAsm" hidden>
+<div class="grid">
+<div>
+<p class="note" style="margin:0 0 8px">パーツを押すと組み立て台に置かれます。ドラッグで移動、ほかのパーツの端に吸着します。</p>
+<div class="row" id="asmPal" style="margin:0 0 10px"></div>
+<div class="asmwrap"><svg id="asv" role="img" aria-label="組み立て台"></svg></div>
+<div class="row" id="asmSel"><button id="aRot">90°回転</button><button id="aFlip">裏返す</button><button id="aUp">前へ</button><button id="aDown">後ろへ</button><button id="aDel" class="danger">台から外す</button><button id="aFold">折る</button><button class="pri" id="aEdge">外周に縫い線</button></div>
+<div class="set" id="aFoldRow" hidden style="margin-top:8px"><label>折り線<select id="aFAx"><option value="v">縦の線で折る</option><option value="h">横の線で折る</option></select></label><label>位置 mm（元の左端・上端から）<input type="number" id="aFPos" min="0" step="0.5" placeholder="空欄＝半分"></label>
+<div style="grid-column:1/-1"><span class="note" style="margin:0">数字の位置で：</span><div class="row" style="margin:4px 0 0"><button class="pri" data-fold="a">右側を折る</button><button class="pri" data-fold="b">左側を折る</button></div></div>
+<div style="grid-column:1/-1"><span class="note" style="margin:0">台の上で位置を決めて：</span><div class="row" style="margin:4px 0 0"><button data-pick="a">右側を折る</button><button data-pick="b">左側を折る</button></div></div>
+<label class="chk" style="grid-column:1/-1"><input type="checkbox" id="aFTh"> 厚みの分だけ折り返しを短くする（厚み×1.5）</label>
+<div class="note" id="aFList" style="grid-column:1/-1;margin:0"></div>
+<div class="row" style="grid-column:1/-1;margin:0"><button id="aFUndo">最後の折りを戻す</button><button id="aFOff">折りを全部解除</button><button id="aFClose">閉じる</button></div></div>
+<div class="row"><button id="aDraw">縫い線を引く</button><button class="pri" id="aDone" hidden>完了</button><button id="aClose" hidden>閉じて完了</button><button id="aUndoPt" hidden>点を1つ戻す</button><button id="aCancel" hidden>やめる</button><button id="aStDel" class="danger" disabled>選んだ縫い線を消す</button><button id="aFit">全体を表示</button><button id="aClear" class="danger">組み立てを全部消す</button></div>
+<p class="note" id="asmHint"></p>
+</div>
+<aside class="card">
+<div class="big"><b id="aThread">—</b><span>糸の長さ</span></div>
+<div class="note" id="aSub"></div>
+<dl class="kv">
+<dt>縫う長さ（合計）</dt><dd id="aLen">—</dd>
+<dt>菱目の穴数（目安）</dt><dd id="aHoles">—</dd>
+<dt>縫い線の本数</dt><dd id="aLines">—</dd>
+</dl>
+<label class="chk" style="margin-top:10px"><input type="checkbox" id="aUse" checked> パーツ計算の糸・穴数を、この縫い線で計算する</label>
+<p class="note">縫い代・菱目ピッチ・糸の倍率・余りは「パーツ計算」の設定を使います。重ねて縫う所は、縫い線を1本引けば全部の層を縫ったことになります。組み立ての状態は、型紙を保存すると一緒に保存されます。縫い線はパーツを動かしても付いてこないので、パーツを並べ終えてから引いてください。「折る」でパーツを折り線で折り返した状態にできます（折り返した側は点線、青い線が折り線）。</p>
+</aside>
+</div>
+</section>
+
+<section id="vPhoto" hidden>
+<div class="grid">
+<div>
+<div id="phEmpty" class="drop">
+<h2>半裁の写真から面積を測る</h2>
+<p>革の上に1DS（10cm角）の紙を置いて、真上から革全体を撮った写真を選んでください。</p>
+<label class="btn pri" for="phFile">写真を選ぶ・撮る</label>
+<br><ul class="tips"><li>背景は革と色がはっきり違うものに</li><li>紙は革の中央寄りに平らに置く</li><li>できるだけ真上から、革全体を画面に入れる</li></ul>
+</div>
+<div id="phTools" hidden><div class="row seg autoOnly" style="margin:0 0 10px"><button data-tap="new" class="on">新しく選ぶ</button><button data-tap="add">＋ 範囲を追加</button><button data-tap="sub">− 範囲を減らす</button><button data-sd="undo">1つ戻す</button></div></div>
+<div id="phStage" class="stage" hidden><canvas id="ph" aria-label="革の写真"></canvas><canvas id="loupe" width="128" height="128" hidden></canvas></div>
+<input type="file" id="phFile" accept="image/*" hidden>
+</div>
+<aside class="card">
+<p class="step" id="phStep">写真を選んでください</p>
+<div class="big"><b id="phDs">—</b><span>DS</span></div>
+<div class="note" id="phSub"></div>
+<div class="row"><button class="pri" id="phReg" disabled>新しい革として在庫に登録</button></div>
+<div class="row"><select id="phTo" aria-label="形を保存する在庫の革" style="flex:1 1 160px"></select><button id="phSave" disabled>この革に形を保存</button></div>
+<p class="note" id="phSaveMsg">革の形（実寸の画像と輪郭）も一緒に保存され、「配置」で型紙を並べられるようになります。</p>
+<div class="set" style="margin-top:14px">
+<label>基準の紙<select id="phRef"><option value="100x100">1DS（10×10cm）</option><option value="210x297">A4（21×29.7cm）</option><option value="100x148">はがき（10×14.8cm）</option><option value="c">サイズを指定</option></select></label>
+<label id="phCw" hidden>紙の幅 mm<input type="number" id="phW" value="100" min="1"></label>
+<label id="phCh" hidden>紙の高さ mm<input type="number" id="phH" value="100" min="1"></label>
+<label>測り方<select id="phMeth"><option value="auto">色で自動判定</option><option value="trace">輪郭をなぞる</option></select></label>
+<label>傾き補正<select id="phPersp"><option value="off">しない（真上から撮影）</option><option value="on">する（斜めから撮影）</option></select></label>
+<label>基準の置き場所<select id="phPlace"><option value="on">革の上</option><option value="off">革の外（床・壁）</option></select></label>
+<label class="autoOnly">タップの動作<select id="phTap"><option value="new">新しく選ぶ</option><option value="add">範囲を追加</option><option value="sub">範囲を減らす</option></select></label>
+<label class="autoOnly">タップするもの<select id="phMode"><option value="hide">革</option><option value="bg">背景</option></select></label>
+<label class="autoOnly">色の許容範囲 <span id="phTolV">38</span><input type="range" id="phTol" min="6" max="120" value="38"></label>
+<label class="chk autoOnly"><input type="checkbox" id="phFill" checked> 穴・傷の部分も面積に含める</label>
+</div>
+<div class="row autoOnly"><button id="phSdUndo">選択を1つ戻す</button><button id="phSdClr">選択をすべて解除</button></div>
+<div class="row" id="phTraceBtns" hidden><button id="phUndo">最後の点を消す</button><button id="phPolyClr">輪郭をやり直す</button></div>
+<div class="row"><button id="phRedo">四隅をやり直す</button><label class="btn" for="phFile">別の写真</label></div>
+<p class="note" id="phWarn"></p>
+<p class="note">黄色が革として数えた範囲です。光の加減などで一度に選べないときは、パソコンならShiftかCtrlを押しながらクリックで範囲を追加、Altを押しながらで範囲を減らせます（スマホは「タップの動作」で切り替え）。「輪郭をなぞる」では革の縁を順にタップして形を作ります（背景や光の反射に左右されません）。傾き補正は、真上から撮った写真なら「しない」のほうが安定します。はみ出したら許容範囲を下げる、足りなければ上げるか別の場所をタップ。革の色ムラが大きいときは「タップするもの」を背景にすると安定します。基準を「革の上」にすると紙の下も革として数え、「革の外」にすると基準の部分は面積から除きます（床にテープで大きな正方形を作るときはこちら）。</p>
+</aside>
+</div>
+</section>
+
+<section id="vLayout" hidden>
+<div class="row" style="margin-top:0"><label style="flex:1 1 280px">型紙を置く革<select id="lySel"></select></label><span class="note" id="lyInfo"></span></div>
+<div class="grid" style="margin-top:14px">
+<div>
+<div id="lyEmpty" class="empty"></div>
+<div id="lyStage" class="stage" hidden><canvas id="ly" aria-label="革にパーツを並べた図"></canvas></div>
+<div class="row" id="lyTools" hidden><button id="lyDef" class="lyN">傷をなぞる</button><button id="lyKeep" class="lyN">残す範囲をなぞる</button><button id="lyErase" class="lyN">傷・残す範囲を選んで消す</button><button id="lyAnc" class="lyN">寄せる場所を指定</button><button id="lyAncClr" hidden>寄せる場所を解除</button><button class="pri" id="lyDefOk" hidden>登録</button><button class="pri" id="lyEraseOk" hidden disabled>選んだものを消す</button><button id="lyDefUndo" hidden>点を1つ戻す</button><button id="lyDefCancel" hidden>やめる</button></div>
+<p class="note" id="lyHint"></p>
+</div>
+<aside class="card">
+<div class="big"><b id="lySets">—</b><span id="lyUnit">セット取れます</span></div>
+<div class="note" id="lySub"></div>
+<div class="set" style="margin-top:14px">
+<label style="grid-column:1/-1">並べる型紙<select id="lyPat"></select></label>
+<p class="note" id="lyParts" style="grid-column:1/-1;margin:0"></p>
+<div class="row" style="grid-column:1/-1;margin:0"><label class="btn pri" for="dxfFile2">DXFを読み込む</label></div>
+<label style="grid-column:1/-1">型紙の名前<input id="lyPatName" placeholder="例：名刺入れ"></label>
+<div class="row" style="grid-column:1/-1;margin:0"><button id="lyPatSave">今の型紙を保存</button><button id="lyPatRen">名前を変更</button><button id="lyPatDel" class="danger">選んだ型紙を削除</button></div>
+<p class="note" id="lyPatInfo" style="grid-column:1/-1;margin:0"></p>
+</div>
+<input type="file" id="dxfFile2" accept=".dxf,.DXF" hidden>
+<div class="set" style="margin-top:10px">
+<label>並べ方<select id="lyMode"><option value="max">取れるだけ並べる</option><option value="one">1セットだけ</option></select></label>
+<label>回転<select id="lyRot"><option value="r90">90°ごと</option><option value="r45">45°ごと</option><option value="r15">15°ごと（計算に時間がかかります）</option><option value="g10">向きをそろえて±20°まで傾けOK</option><option value="g0">向きをそろえる（0°と180°のみ）</option><option value="none">回転しない</option></select></label>
+<label>パーツの間隔 mm<input type="number" id="lyGap" value="3" min="0" step="1"></label>
+<label>革の縁から mm<input type="number" id="lyEdge" value="5" min="0" step="1"></label>
+</div>
+<div class="row"><button class="pri" id="lyRun" disabled>配置する</button><span class="note" id="lyMsg"></span></div>
+<div class="row"><button id="lyCut" disabled>並べた分で裁断を確定</button><button id="lyUndo" disabled>最後の裁断を取り消す</button></div>
+<table class="stack" id="lyT" hidden><thead><tr><th>パーツ</th><th class="n">1セット</th><th class="n">配置</th></tr></thead><tbody id="lyB"></tbody></table>
+<div id="lyHist"></div>
+<p class="note">型紙は「パーツ計算」のパーツ表と共通です。保存した型紙を選ぶと、パーツ表もその内容に切り替わります。ヘリ返しのあるパーツはヘリ返し込みで並べます。セットがそろう分だけを並べます。並べ方は、切り出した後の残りの革ができるだけ大きくまとまって残るものを自動で選びます。「寄せる場所」を指定すると、その場所の周りに集めて並べます。裁断を確定すると、その部分が革から除かれ、在庫の残りDSも更新されます。</p>
+</aside>
+</div>
+</section>
+
+<section id="vStock" hidden>
+<div class="stat">
+<div><b id="stCount">0</b><span>種類</span></div>
+<div><b id="stDs">0</b><span>DS 合計</span></div>
+<div><b id="stVal">¥0</b><span>在庫の金額</span></div>
+</div>
+<h2 id="fTitle">革を登録</h2>
+<form class="form" id="f">
+<label>名前<input id="fName" required placeholder="例：ヌメ革 ナチュラル"></label>
+<label>種類<select id="fKindSel"></select><input id="fKind" hidden placeholder="種類を入力"></label>
+<label>厚み mm<select id="fThSel"></select><input type="number" id="fTh" min="0" step="0.1" hidden placeholder="厚みを入力"></label>
+<label>色<select id="fColorSel"></select><input id="fColor" hidden placeholder="色を入力"></label>
+<label>面積 DS<input type="number" id="fDs" min="0" step="0.1" required></label>
+<label>単価 円/DS<input type="number" id="fPrice" min="0" step="1"></label>
+<label>仕入先・タンナー<select id="fFromSel"></select><input id="fFrom" hidden placeholder="仕入先を入力"></label>
+<label>購入日<input type="date" id="fDate"></label>
+<label class="wide" id="fPhotoLbl">写真（任意・一覧に小さく表示）<input type="file" id="fPhoto" accept="image/*"></label>
+<div class="wide row" id="fPhotoPv" hidden style="margin:0"><img id="fPhotoImg" alt="選んだ写真" style="width:96px;height:72px;object-fit:contain;background:#e8e4de;border-radius:8px"><span class="note" id="fPhotoNote" style="margin:0;flex:1 1 140px">この写真を一覧に使います。</span><button type="button" id="fPhotoMeasure">この写真で面積を測る</button><button type="button" id="fPhotoClr">写真を外す</button></div>
+<p class="note wide" id="fShapeNote" hidden style="margin:0">写真で測った革の形も一緒に保存されます。</p>
+<label class="wide">メモ<input id="fMemo" placeholder="傷の位置、ハンター名、なめし方など"></label>
+<div class="row wide" style="margin:0"><button class="pri" type="submit" id="fSave">登録</button><button type="button" id="fCancel" hidden>キャンセル</button></div>
+</form>
+
+<div class="row" style="margin:22px 0 10px"><input id="q" type="search" placeholder="名前・種類・色・メモで検索" style="flex:2 1 220px"><select id="stKind" aria-label="種類で絞り込み" style="flex:1 1 130px"></select><select id="stSort" aria-label="並べ替え" style="flex:1 1 130px"><option value="name">名前順</option><option value="dsd">残りが多い順</option><option value="dsa">残りが少ない順</option><option value="new">新しい順</option></select></div>
+<div id="stEmpty" class="empty">まだ革が登録されていません。上のフォームから追加してください。</div>
+<div id="stT" hidden><div id="sb" class="stk"></div></div>
+<p class="note" id="saveNote">保存先を確認しています…</p>
+<h2 style="margin-top:28px">バックアップ</h2>
+<div class="row"><button id="bkSave" class="pri">バックアップを保存</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">バックアップから戻す<input type="file" id="bkLoad" accept=".json,application/json" hidden></label><button id="bkCsv">在庫をCSVで書き出す</button></div>
+<p class="note" id="bkNote">在庫・型紙・革の写真と形・設定をまとめて1つのファイルに保存します。ときどき保存しておくと安心です（スマホのブラウザは、長く使わないとデータを消すことがあります）。</p>
+</section>
+</div></main>
+<footer style="max-width:1100px;margin:0 auto;padding:18px 20px 40px;font-size:12px;color:#7a6a5e;line-height:1.7">革の計算と在庫 v2026.12.10 ・ 無料で使えます。計算結果は目安です。裁断の前に型紙と革を必ず確認してください。この道具を使ったことで生じた損害について、作者は責任を負いません。</footer>
+
+<script type="text/plain" id="app">
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(x,d=1)=>(+x||0).toLocaleString('ja-JP',{maximumFractionDigits:d});
+const yen=x=>'¥'+Math.round(+x||0).toLocaleString('ja-JP');
+const ls={get(k,d){return KV.m.has(k)?KV.m.get(k):d},set(k,v){KV.put(k,v)},del(k){KV.del(k)}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const SAMPLE=[{id:'a',name:'外装',w:200,h:95,r:8,n:1,per:'',st:''},{id:'b',name:'内装',w:200,h:95,r:8,n:1,per:'',st:'0'},{id:'c',name:'カードポケット',w:95,h:70,r:0,n:4,per:'',st:'150'}];
+if(!ls.get('lt_mar4',false)){const o=ls.get('lt_set',null);if(o&&String(o.mar)==='3'){o.mar=4;ls.set('lt_set',o)}ls.set('lt_mar4',true)}
+let parts=ls.get('lt_parts',null);const isSample=!parts;if(parts)parts=stMigrate(parts);
+let ASM=Object.assign({items:[],st:[],use:true},ls.get('lt_asm',{}));if(!parts)parts=SAMPLE.map(p=>({...p}));
+const S=Object.assign({th:'',stsrc:'auto',tmode:'coef',foldTh:true,loss:25,mar:4,pitch:4,coef:4,extra:15,src:'',price:''},ls.get('lt_set',{}));
+let leathers=[],db=null,sel=0;
+
+/* ---------- 計算 ---------- */
+const rr=(w,h,r)=>{r=Math.max(0,Math.min(r,w/2,h/2));return 2*(w+h)-(8-2*Math.PI)*r};
+function defTh(){const L=leathers.find(x=>x.id===S.src);return +S.th||(L&&+L.th)||1.5}
+const partTh=p=>+(p&&p.th)||defTh();
+const coefFor=T=>S.tmode==='auto'?2*(1+T/(+S.pitch||4))*1.1:(+S.coef||4);
+const insetWM=new WeakMap();
+function shapeInset(S2,m){if(!S2||!S2.cut||S2.cut.length<3)return null;const c0=insetWM.get(S2);if(c0&&c0.m===m)return c0;const poly=m>0?offsetPoly(S2.cut,-m):S2.cut.slice(),len=DX.len(poly.concat([poly[0]])),o={m,poly,len};insetWM.set(S2,o);return o}
+function stMigrate(a){return a.map(p=>p.shape&&(p.stv||0)<2?{...p,st:p.stv?p.st:'',sg:p.sg||'A',stv:2}:p)}
+function dxfSt(p){const a=S.stsrc==='dxf'&&p&&p.shape&&p.shape.st;if(!a||!a.length)return null;let len=0,closed=true;for(const q of a){if(q.length<2)continue;len+=DX.len(q);const f=q[0],l=q[q.length-1];if(Math.hypot(f[0]-l[0],f[1]-l[1])>0.5)closed=false}return len>0?{len,closed,paths:a}:null}
+function stPaths(p,m){const d=dxfSt(p);if(d)return d.paths;const q=shapeInset(p.shape,m);return q?[q.poly.concat([q.poly[0]])]:[]}
+function partCalc(p){
+  const w=+p.w||0,h=+p.h||0,r=+p.r||0,n=Math.max(0,+p.n||0),m=+S.mar||0;
+  const hasPer=p.per!==''&&p.per!=null&&!isNaN(+p.per);
+  const per=hasPer?Math.max(0,+p.per):rr(w,h,r);
+  let inset;const sp=p.shape&&p.shape.cut&&p.shape.cut.length>2?shapeInset(p.shape,m):null;
+  if(sp)inset=sp.len;else if(hasPer)inset=Math.max(0,per-2*Math.PI*m);
+  else{const w2=Math.max(0,w-2*m),h2=Math.max(0,h-2*m),r2=Math.max(0,Math.min(r,w/2,h/2)-m);inset=rr(w2,h2,r2)}
+  const dx=p.st===''&&dxfSt(p);if(dx)inset=dx.len;
+  const st=p.st===''?inset:Math.max(0,+p.st||0);
+  return{w,h,r,n,area:w*h*n,koba:p.kb===false?0:per*n,st:st*n,stOne:st,closed:p.st===''&&(!dx||dx.closed)};
+}
+function calc(){
+  let area=0,koba=0,st=0,holes=0,lines=0,tl=0,tmax=0;
+  const pitch=+S.pitch||4,hl=c=>c.closed?Math.round(c.stOne/pitch):Math.floor(c.stOne/pitch)+1,grp={},gT={};
+  for(const p of parts){const c=partCalc(p);area+=c.area;koba+=c.koba;if(c.stOne<=0||!c.n||p.sg==='none')continue;
+    if(p.sg&&p.sg!=='ind'){const g=grp[p.sg];if(!g||c.stOne>g.stOne)grp[p.sg]=c;gT[p.sg]=(gT[p.sg]||0)+partTh(p)*c.n}else{const T=partTh(p);st+=c.st;lines+=c.n;holes+=hl(c)*c.n;tl+=c.st*coefFor(T);tmax=Math.max(tmax,T)}}
+  for(const[k,g]of Object.entries(grp)){st+=g.stOne;lines+=1;holes+=hl(g);tl+=g.stOne*coefFor(gT[k]);tmax=Math.max(tmax,gT[k])}
+  const asmR=asmTotals();let fromAsm=false;if(asmR&&ASM.use){st=asmR.len;holes=asmR.holes;lines=asmR.lines;tl=asmR.tl;tmax=asmR.tmax;fromAsm=true}
+  const cm2=area/100,need=cm2*(1+(+S.loss||0)/100),ds=need/100;
+  const thread=tl/10+lines*2*(+S.extra||0);
+  const L=leathers.find(x=>x.id===S.src);
+  const price=L?+L.price||0:+S.price||0;
+  $('#rDs').textContent=fmt(ds,1);
+  $('#rSub').textContent=`ロス${fmt(S.loss,0)}%込み・${fmt(need,0)} cm²・約${fmt(ds/9.29,2)} sq ft`;
+  $('#rRaw').textContent=fmt(cm2,0)+' cm²';
+  $('#rKoba').textContent=fmt(koba/10,1)+' cm';
+  $('#rSt').textContent=fmt(st/10,1)+' cm';
+  $('#rHoles').textContent=fmt(holes,0)+' 穴';
+  $('#rThread').textContent=st>0?fmt(thread,0)+' cm（'+fmt(thread/100,2)+' m）'+(fromAsm?'・組み立ての縫い線':'')+(S.tmode==='auto'?`・重なり最大${fmt(tmax,1)}mm`:''):'—';
+  $('#rCost').textContent=price?yen(ds*price):'単価を入れると表示';
+  const u=$('#use');u.hidden=!L;
+  if(L){u.textContent=`「${L.name}」から ${fmt(ds,1)} DS 差し引く`;u.dataset.ds=ds}
+  $('#priceWrap').hidden=!!L;
+  calc.last={ds,need,cm2,koba,st,holes,thread,price,L};
+  ls.set('lt_parts',parts);ls.set('lt_set',S);
+  if(sel>=parts.length)sel=Math.max(0,parts.length-1);draw();renderThumbs();renderPatSel();
+}
+
+/* ---------- パーツ表 ---------- */
+const COLS=[['name','text'],['w','number'],['h','number'],['r','number'],['n','number'],['per','number'],['st','number'],['th','number'],['sg','select'],['kb','checkbox']];
+const SG=[['ind','個別'],['A','A'],['B','B'],['C','C'],['D','D'],['none','なし']];
+function renderParts(){
+  $('#pb').innerHTML=parts.map((p,i)=>`<tr data-i="${i}"${i===sel?' class="sel"':''}>${COLS.map(([k,t])=>k==='sg'?`<td><select data-k="sg" aria-label="縫い合わせ" style="padding:4px;font-size:14px">${SG.map(([v,l])=>`<option value="${v}"${(p.sg||'ind')===v?' selected':''}>${l}</option>`).join('')}</select></td>`:k==='kb'?`<td style="text-align:center"><input type="checkbox" data-k="kb" ${p.kb===false?'':'checked'} aria-label="コバを数える" title="コバを数える"></td>`:k==='name'?`<td><textarea data-k="name" rows="2" aria-label="パーツ名" placeholder="パーツ名">${esc(p.name)}</textarea></td>`:`<td${t==='number'?' class="n"':''}><input type="${t}" data-k="${k}" value="${esc(p[k])}"${t==='number'?' min="0" step="any" inputmode="decimal"':''}${k==='per'?' placeholder="自動"':k==='st'?' placeholder="自動"':k==='th'?' placeholder="既定"':''} aria-label="${k}"></td>`).join('')}<td><button class="x" data-del="${i}" aria-label="削除">×</button></td></tr>`).join('')||'<tr><td colspan="11" class="note">パーツがありません。「パーツを追加」から入れてください。</td></tr>';
+}
+$('#pb').addEventListener('input',e=>{const t=e.target,tr=t.closest('tr');if(!t.dataset.k||!tr)return;const p=parts[+tr.dataset.i];p[t.dataset.k]=t.type==='checkbox'?t.checked:t.value;if(['w','h','r'].includes(t.dataset.k))delete p.shape;$('#sampleNote').hidden=true;calc()});
+$('#pb').addEventListener('change',e=>{if(e.target.tagName==='SELECT')e.target.dispatchEvent(new Event('input',{bubbles:true}))});
+$('#pb').addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'&&e.key==='Enter')e.preventDefault()});
+function selectPart(i){if(!parts.length)return;sel=(i+parts.length)%parts.length;document.querySelectorAll('#pb tr').forEach(r=>r.classList.toggle('sel',+r.dataset.i===sel));draw();renderThumbs()}
+$('#pb').addEventListener('focusin',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const i=+tr.dataset.i;if(i!==sel)selectPart(i)});
+$('#pvPrev').onclick=()=>selectPart(sel-1);$('#pvNext').onclick=()=>selectPart(sel+1);
+$('#thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(b)selectPart(+b.dataset.ti)});
+function renderThumbs(){const W=96,H=72,pad=6;
+  $('#thumbs').innerHTML=parts.map((p,i)=>{const sw=(p.shape&&p.shape.w)||+p.w||0,sh=(p.shape&&p.shape.h)||+p.h||0;let g='';
+    if(sw>0&&sh>0){const s2=Math.min((W-2*pad)/sw,(H-2*pad)/sh),ox=(W-sw*s2)/2,oy=(H-sh*s2)/2;
+      if(p.shape&&p.shape.cut&&p.shape.cut.length>2){const P=a=>a.map(([u,v],j)=>(j?'L':'M')+(ox+u*s2).toFixed(1)+' '+(oy+v*s2).toFixed(1)).join('');
+        g=((()=>{const hp=hemOf(p.shape);return hp?`<path d="${P(hp)}Z" fill="#c4874a" fill-opacity=".3" stroke="#a86c33" stroke-width=".8" stroke-dasharray="2 1.5"/>`:''})())+`<path d="${P(p.shape.cut)}Z" fill="#c98b4f" stroke="#6e3f1c" stroke-width="1.2"/>`+(p.st==='0'?[]:stPaths(p,+S.mar||0)).filter(a=>a.length>1).map(a=>`<path d="${P(a)}" fill="none" stroke="#f0c02f" stroke-width="1" stroke-dasharray="2 1.5"/>`).join('')}
+      else{const r=Math.min(+p.r||0,sw/2,sh/2)*s2;g=`<rect x="${ox}" y="${oy}" width="${sw*s2}" height="${sh*s2}" rx="${r}" fill="#c98b4f" stroke="#6e3f1c" stroke-width="1.2"/>`}}
+    return`<button class="thumb${i===sel?' on':''}" data-ti="${i}" title="${esc(p.name)}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg><span>${i+1}. ${esc(p.name||'名称なし')}</span><span class="note" style="margin:0">${esc(fmt(p.w,1))}×${esc(fmt(p.h,1))} ×${esc(p.n)}</span></button>`}).join('');
+  $('#pvIdx').textContent=parts.length?`パーツ ${sel+1} / ${parts.length}：${parts[sel]?parts[sel].name||'名称なし':''}`:'パーツがありません';
+  $('#pvPrev').disabled=$('#pvNext').disabled=parts.length<2}
+$('#pb').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;parts.splice(+b.dataset.del,1);sel=Math.min(sel,parts.length-1);renderParts();calc()});
+$('#add').onclick=()=>{parts.push({id:uid(),name:'',w:100,h:60,r:5,n:1,per:'',st:''});sel=parts.length-1;renderParts();calc();$('#pb tr:last-child input').focus()};
+let clrArm=0;$('#clr').onclick=e=>{if(!clrArm){clrArm=1;e.target.textContent='本当に消す？もう一度押す';setTimeout(()=>{clrArm=0;e.target.textContent='すべて消す'},3500);return}parts=[];sel=0;clrArm=0;e.target.textContent='すべて消す';$('#sampleNote').hidden=true;renderParts();calc()};
+
+[['#sLoss','loss'],['#sMar','mar'],['#sPitch','pitch'],['#sCoef','coef'],['#sExtra','extra'],['#price','price'],['#sTh','th'],['#sTmode','tmode'],['#sStsrc','stsrc']].forEach(([id,k])=>{const el=$(id);el.value=S[k];el.addEventListener('input',()=>{S[k]=el.value;calc()})});
+$('#src').addEventListener('change',e=>{S.src=e.target.value;calc()});
+function combo(selId,inpId,opts,dyn,blank){const sel=$('#'+selId),inp=$('#'+inpId);
+  const sync=()=>{const v=String(inp.value);if(v===''&&blank!==false){sel.value='';inp.hidden=true;return}if(v!==''&&[...sel.options].some(o=>o.value===v&&v!=='__other')){sel.value=v;inp.hidden=true}else{sel.value='__other';inp.hidden=false}};
+  const build=()=>{const list=[...new Set([...(opts||[]),...(dyn?dyn():[])].map(String).filter(Boolean))];sel.innerHTML=(blank===false?'':'<option value="">選んでください</option>')+list.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')+'<option value="__other">その他（入力する）</option>';sync()};
+  sel.addEventListener('change',()=>{if(sel.value==='__other'){inp.hidden=false;inp.value='';inp.focus()}else{inp.value=sel.value;inp.hidden=true}inp.dispatchEvent(new Event('input',{bubbles:true}))});
+  build();return{build,sync}}
+const cbSTh=combo('sThSel','sTh',['0.6','0.8','1','1.2','1.4','1.5','1.6','1.8','2','2.2','2.5','3','3.5','4']);
+$('#sThSel').options[0].textContent='使う革の厚み（既定）';
+const cbMar=combo('sMarSel','sMar',['2','2.5','3','3.5','4','4.5','5','6'],null,false);
+const cbPitch=combo('sPitchSel','sPitch',['2.7','3','3.38','3.85','4','4.5','5','6'],null,false);
+const cbKind=combo('fKindSel','fKind',['牛ヌメ','牛クローム','牛コンビ','鹿（ジビエ）','猪（ジビエ）','山羊','羊','馬','豚','カンガルー'],()=>leathers.map(l=>l.kind));
+const cbTh=combo('fThSel','fTh',['0.6','0.8','1','1.2','1.4','1.5','1.6','1.8','2','2.2','2.5','3','3.5','4']);
+const cbColor=combo('fColorSel','fColor',['ナチュラル','キャメル','ブラウン','ダークブラウン','チョコ','ブラック','レッド','ボルドー','ネイビー','グリーン','グレー','ホワイト'],()=>leathers.map(l=>l.color));
+const cbFrom=combo('fFromSel','fFrom',[],()=>leathers.map(l=>l.from));
+const cbForm=()=>[cbKind,cbTh,cbColor,cbFrom].forEach(c=>c.sync());
+function renderSrc(){$('#src').innerHTML='<option value="">手入力の単価</option>'+leathers.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}（残り${esc(fmt(l.ds,1))}DS）</option>`).join('');if(!leathers.some(l=>l.id===S.src))S.src='';$('#src').value=S.src}
+
+const S_pitch=()=>S.pitch,S_mar=()=>S.mar;
+function hemOf(S2){if(!S2||!S2.hem||!S2.cut||S2.cut.length<3)return null;const b=DX.bb(S2.cut),m=Math.max(0,((S2.w-(b.x1-b.x0))+(S2.h-(b.y1-b.y0)))/4);return m>0?offsetPoly(S2.cut,m):null}
+/*DXF-START*/
+const DX={
+parse(txt){const L=txt.split(/\r?\n/),pr=[];for(let i=0;i+1<L.length;i+=2)pr.push([L[i].trim(),L[i+1].trim()]);
+  let units=4;for(let i=0;i<pr.length-1;i++)if(pr[i][0]==='9'&&pr[i][1]==='$INSUNITS'){units=+pr[i+1][1];break}
+  const sc={1:25.4,2:304.8,4:1,5:10,6:1000}[units]||1;
+  let i=pr.findIndex(p=>p[0]==='2'&&p[1]==='ENTITIES');if(i<0)return null;
+  const ents=[];let cur=null;
+  for(i++;i<pr.length;i++){const[c,v]=pr[i];if(c==='0'){if(cur)ents.push(cur);if(v==='ENDSEC'){cur=null;break}cur={t:v,d:[]}}else if(cur)cur.d.push([+c,v])}
+  const g=(e,c)=>{const f=e.d.find(x=>x[0]===c);return f?f[1]:undefined},all=(e,c)=>e.d.filter(x=>x[0]===c).map(x=>+x[1]),paths=[];
+  for(let k=0;k<ents.length;k++){const e=ents[k],lay=g(e,8)||'0';
+    if(e.t==='LINE')paths.push({lay,pts:[[+g(e,10),+g(e,20)],[+g(e,11),+g(e,21)]]});
+    else if(e.t==='LWPOLYLINE'){const v=[],b=[];let vi=-1,x=0;for(const[c,val]of e.d){if(c===10){vi++;x=+val}if(c===20)v[vi]=[x,+val];if(c===42)b[vi]=+val}const cl=(+g(e,70)||0)&1;paths.push({lay,pts:DX.bulge(v.filter(Boolean),b,cl),closed:!!cl})}
+    else if(e.t==='POLYLINE'){const cl=(+g(e,70)||0)&1,v=[],b=[];while(ents[k+1]&&ents[k+1].t==='VERTEX'){k++;const ve=ents[k];v.push([+g(ve,10),+g(ve,20)]);b.push(+(g(ve,42)||0))}if(ents[k+1]&&ents[k+1].t==='SEQEND')k++;if(v.length>1)paths.push({lay,pts:DX.bulge(v,b,cl),closed:!!cl})}
+    else if(e.t==='ARC'){const cx=+g(e,10),cy=+g(e,20),r=+g(e,40);let a0=+g(e,50),a1=+g(e,51);if(a1<a0)a1+=360;const n=Math.max(6,Math.ceil((a1-a0)/4)),pts=[];for(let j=0;j<=n;j++){const a=(a0+(a1-a0)*j/n)*Math.PI/180;pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}paths.push({lay,pts})}
+    else if(e.t==='CIRCLE'){const cx=+g(e,10),cy=+g(e,20),r=+g(e,40),pts=[];for(let j=0;j<=90;j++){const a=j/90*2*Math.PI;pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}paths.push({lay,pts,closed:true})}
+    else if(e.t==='SPLINE'){const p=+g(e,71)||3,U=all(e,40),xs=all(e,10),ys=all(e,20),fx=all(e,11),fy=all(e,21);let pts;
+      if(xs.length>p&&U.length===xs.length+p+1)pts=DX.deboor(p,U,xs.map((x,j)=>[x,ys[j]]));else if(fx.length>1)pts=fx.map((x,j)=>[x,fy[j]]);else pts=xs.map((x,j)=>[x,ys[j]]);
+      if(pts.length>1)paths.push({lay,pts,closed:!!((+g(e,70)||0)&1)})}}
+  for(const p of paths)p.pts=p.pts.filter(q=>isFinite(q[0])&&isFinite(q[1])).map(([x,y])=>[x*sc,y*sc]);
+  return paths.filter(p=>p.pts.length>1)},
+bulge(v,b,cl){const out=[],n=v.length,segs=cl?n:n-1;
+  for(let i=0;i<segs;i++){const p=v[i],q=v[(i+1)%n],bb=b[i]||0;out.push(p);if(!bb)continue;
+    const th=4*Math.atan(bb),dx=q[0]-p[0],dy=q[1]-p[1],d=Math.hypot(dx,dy);if(!d)continue;
+    const s=(d/2)/Math.tan(th/2),cx=(p[0]+q[0])/2-dy/d*s,cy=(p[1]+q[1])/2+dx/d*s,R=Math.hypot(p[0]-cx,p[1]-cy),a0=Math.atan2(p[1]-cy,p[0]-cx),m=Math.max(4,Math.ceil(Math.abs(th)/(Math.PI/45)));
+    for(let j=1;j<m;j++){const a=a0+th*j/m;out.push([cx+R*Math.cos(a),cy+R*Math.sin(a)])}}
+  out.push(cl?v[0]:v[n-1]);return out},
+deboor(p,U,P){const n=P.length-1,t0=U[p],t1=U[n+1],N=Math.max(24,(n-p+1)*24),out=[];
+  for(let s=0;s<=N;s++){let t=t0+(t1-t0)*s/N;if(s===N)t=t1-1e-9*(t1-t0||1);let k=p;while(k<n&&U[k+1]<=t)k++;
+    const d=[];for(let j=0;j<=p;j++)d.push(P[k-p+j].slice());
+    for(let r=1;r<=p;r++)for(let j=p;j>=r;j--){const i=k-p+j,den=U[i+p-r+1]-U[i],a=den?(t-U[i])/den:0;d[j]=[(1-a)*d[j-1][0]+a*d[j][0],(1-a)*d[j-1][1]+a*d[j][1]]}
+    out.push(d[p])}return out},
+D:(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),
+len(a){let s=0;for(let i=1;i<a.length;i++)s+=DX.D(a[i-1],a[i]);return s},
+area(a){let s=0;for(let i=0;i<a.length;i++){const p=a[i],q=a[(i+1)%a.length];s+=p[0]*q[1]-q[0]*p[1]}return s/2},
+bb(a){let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(const[x,y]of a){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return{x0,y0,x1,y1}},
+pip(pt,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c},
+segD(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)},
+minD(p,list){let m=1e18;for(const a of list)for(let i=1;i<a.length;i++){const d=DX.segD(p,a[i-1],a[i]);if(d<m)m=d}return m},
+sample(a,step){const out=[a[0]];for(let i=1;i<a.length;i++){const p=a[i-1],q=a[i],d=DX.D(p,q),n=Math.floor(d/step);for(let j=1;j<=n;j++)out.push([p[0]+(q[0]-p[0])*j/(n+1),p[1]+(q[1]-p[1])*j/(n+1)]);out.push(q)}return out},
+chain(ps,tol=.3){const D=DX.D,res=ps.filter(p=>p.closed).map(p=>({pts:p.pts,closed:true})),open=ps.filter(p=>!p.closed).map(p=>p.pts),used=open.map(()=>false);
+  for(let i=0;i<open.length;i++){if(used[i])continue;used[i]=true;let pts=open[i].slice(),grew=true;
+    while(grew){grew=false;for(let j=0;j<open.length;j++){if(used[j])continue;const q=open[j],e=pts[pts.length-1],s=pts[0];
+      if(D(e,q[0])<tol)pts=pts.concat(q.slice(1));else if(D(e,q[q.length-1])<tol)pts=pts.concat(q.slice(0,-1).reverse());
+      else if(D(s,q[q.length-1])<tol)pts=q.slice(0,-1).concat(pts);else if(D(s,q[0])<tol)pts=q.slice(1).reverse().concat(pts);else continue;used[j]=true;grew=true}}
+    res.push({pts,closed:pts.length>3&&D(pts[0],pts[pts.length-1])<tol})}
+  return res},
+layers(paths){const m={};for(const p of paths)(m[p.lay]=m[p.lay]||[]).push(p);
+  const info=Object.entries(m).map(([name,ps])=>{const ch=DX.chain(ps);return{name,ps,closed:ch.filter(c=>c.closed&&Math.abs(DX.area(c.pts))>100).map(c=>c.pts),len:ps.reduce((s,p)=>s+DX.len(p.pts),0),role:'ignore'}});
+  let cut=null;for(const L of info)if(L.closed.length&&(!cut||L.closed.length>cut.closed.length||(L.closed.length===cut.closed.length&&L.len>cut.len)))cut=L;
+  if(cut){cut.role='cut';const polys=cut.closed;
+    for(const L of info){if(L===cut)continue;let ins=0,out=0,tot=0;
+      for(const p of L.ps)for(const pt of DX.sample(p.pts,4)){tot++;const inside=polys.some(P=>DX.pip(pt,P)),d=DX.minD(pt,polys);if(inside&&d<8)ins++;else if(!inside&&d>2&&d<16)out++}
+      if(tot){if(ins/tot>.6)L.role='stitch';else if(out/tot>.5)L.role='hem'}}}
+  return info},
+pieces(info){const cut=info.find(l=>l.role==='cut');if(!cut)return[];const hem=[],st=[];
+  for(const L of info){if(L.role==='hem')for(const p of L.ps)hem.push(p.pts);if(L.role==='stitch')for(const c of DX.chain(L.ps))st.push(c.closed?c.pts.concat([c.pts[0]]):c.pts)}
+  let polys=cut.closed;polys=polys.filter((P,i)=>!polys.some((Q,j)=>j!==i&&Math.abs(DX.area(Q))>Math.abs(DX.area(P))&&DX.pip(P[0],Q)));
+  const closedP=polys.map(P=>P.concat([P[0]])),hbs=polys.map(P=>({...DX.bb(P)}));
+  for(const s of hem)for(const pt of DX.sample(s,3)){let bi=-1,bd=1e18;for(let i=0;i<polys.length;i++){const d=DX.minD(pt,[closedP[i]]);if(d<bd){bd=d;bi=i}}
+    if(bi<0||bd>=16||DX.pip(pt,polys[bi]))continue;const hb=hbs[bi];if(pt[0]<hb.x0)hb.x0=pt[0];if(pt[0]>hb.x1)hb.x1=pt[0];if(pt[1]<hb.y0)hb.y0=pt[1];if(pt[1]>hb.y1)hb.y1=pt[1]}
+  const bandD=(p,list)=>{let m=1e18;for(const a of list)for(let i=1;i<a.length;i++){const d=DX.segD(p,a[i-1],a[i]);if(d>2&&d<m)m=d}return m};
+  return polys.map((P,pi)=>{const b=DX.bb(P),hb=hbs[pi],near=hem.filter(s=>{const q=DX.bb(s);return q.x0<b.x1+16&&q.x1>b.x0-16&&q.y0<b.y1+16&&q.y1>b.y0-16});
+    let cov=0,tot=0;for(const pt of DX.sample(P,2)){tot++;if(bandD(pt,near)<16)cov++}
+    const stIn=st.filter(s=>DX.pip(s[Math.floor(s.length/2)],P)||DX.pip(s[0],P)),per=DX.len(P.concat([P[0]])),hf=tot?cov/tot:0;
+    return{P,b,hb,per,koba:per*(1-hf),hem:hf>.05,st:stIn.reduce((a,s)=>a+DX.len(s),0),stP:stIn,area:Math.abs(DX.area(P))}})},
+group(ps){const out=[];for(const p of ps){const w=p.hb.x1-p.hb.x0,h=p.hb.y1-p.hb.y0,f=out.find(o=>Math.abs(o.w-w)<1.5&&Math.abs(o.h-h)<1.5&&Math.abs(o.p.per-p.per)<2&&Math.abs(o.p.st-p.st)<3);if(f){f.n++;p.gi=out.indexOf(f)}else{p.gi=out.length;out.push({p,w,h,n:1})}}return out},
+thin(a,step=.8){const o=[a[0]];for(let i=1;i<a.length;i++)if(DX.D(o[o.length-1],a[i])>=step||i===a.length-1)o.push(a[i]);return o}
+};
+/*DXF-END*/
+let dxf=null;
+const ROLES=[['cut','裁断線'],['hem','ヘリ返し'],['stitch','縫い線'],['ignore','無視']];
+function loadDXF(f,auto){if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{let paths=null;try{paths=DX.parse(String(rd.result))}catch(err){paths=null}
+    if(!paths||!paths.length){msg('DXFを読み込めませんでした');$('#lyPatInfo').textContent='DXFを読み込めませんでした。';return}
+    dxf={name:f.name.replace(/\.dxf$/i,''),paths,info:DX.layers(paths)};$('#dxfName').textContent=f.name;dxfRender();
+    if(auto){if(!dxf.groups.length){$('#lyPatInfo').textContent='裁断線が見つかりませんでした。「パーツ計算」タブでレイヤーの役割を選んでください。';$('#dxfPanel').hidden=false;return}
+      parts=dxfParts();ASM={items:[],st:[],use:true};asmSave();sel=0;$('#sampleNote').hidden=true;renderParts();calc();setPatName(dxf.name);patCur='';LY.res=null;renderPatSel();lyCheck();$('#lyPatInfo').textContent=`「${f.name}」を読み込みました（レイヤーの判定は「パーツ計算」タブで確認・変更できます）。`}
+    else{$('#dxfPanel').hidden=false;$('#dxfPanel').scrollIntoView({behavior:'smooth',block:'start'})}};
+  rd.onerror=()=>msg('ファイルを読み込めませんでした');rd.readAsText(f,'shift_jis')}
+$('#dxfFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';loadDXF(f,false)});
+$('#dxfFile2').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';loadDXF(f,true)});
+function dxfRender(){if(!dxf)return;const info=dxf.info;
+  $('#dxfLb').innerHTML=info.map((L,i)=>`<tr><td>${esc(L.name)}</td><td class="n">${esc(fmt(L.len/10,1))} cm</td><td><select data-li="${i}" aria-label="役割">${ROLES.map(([v,t])=>`<option value="${v}"${L.role===v?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('');
+  dxf.pcs=DX.pieces(info);dxf.groups=DX.group(dxf.pcs);
+  const all=dxf.paths.flatMap(p=>p.pts),b=DX.bb(all),w=b.x1-b.x0||1,h=b.y1-b.y0||1,pad=Math.max(w,h)*.04,fs=Math.max(w,h)/38,role={};info.forEach(L=>role[L.name]=L.role);
+  const sty={cut:'stroke="currentColor" stroke-width="1.6"',hem:'stroke="#a86c33" stroke-width="1.2" stroke-dasharray="4 3"',stitch:'stroke="#e0a800" stroke-width="1.2" stroke-dasharray="3 2"',ignore:'stroke="#9a9a9a" stroke-width=".7" opacity=".6"'};
+  const svg=$('#dxfSvg');svg.setAttribute('viewBox',`${b.x0-pad} ${-b.y1-pad} ${w+pad*2} ${h+pad*2}`);svg.style.color=getComputedStyle(document.body).color;
+  svg.innerHTML=dxf.paths.map(p=>`<polyline points="${p.pts.map(([x,y])=>x.toFixed(2)+','+(-y).toFixed(2)).join(' ')}${p.closed?' '+p.pts[0][0].toFixed(2)+','+(-p.pts[0][1]).toFixed(2):''}" fill="none" vector-effect="non-scaling-stroke" ${sty[role[p.lay]]||sty.ignore}/>`).join('')+
+    dxf.pcs.map(p=>{const gi=p.gi;return`<text x="${((p.b.x0+p.b.x1)/2).toFixed(1)}" y="${(-(p.b.y0+p.b.y1)/2).toFixed(1)}" font-size="${fs.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="currentColor" paint-order="stroke" stroke="var(--bg)" stroke-width="${(fs/5).toFixed(1)}">${gi+1}</text>`}).join('');
+  const G=dxf.groups,kob=dxf.pcs.reduce((s,p)=>s+p.koba,0),stl=dxf.pcs.reduce((s,p)=>s+p.st,0);
+  $('#dxfSum').textContent=G.length?`${dxf.pcs.length}パーツ（同じ形をまとめて${G.length}種類）・コバ ${fmt(kob/10,1)} cm・縫う長さ ${fmt(stl/10,1)} cm。ヘリ返しのあるパーツは、ヘリ返し込みの大きさで面積を計算し、ヘリ返しの辺はコバに数えません。`:'裁断線として閉じた輪郭が見つかりません。「役割」で裁断線のレイヤーを選んでください。';
+  $('#dxfRep').disabled=$('#dxfApp').disabled=!G.length}
+$('#dxfLb').addEventListener('change',e=>{const s=e.target.closest('select[data-li]');if(!s||!dxf)return;const L=dxf.info[+s.dataset.li];
+  if(s.value==='cut')dxf.info.forEach(o=>{if(o!==L&&o.role==='cut')o.role='ignore'});L.role=s.value;dxfRender()});
+function dxfParts(){return dxf.groups.map((g,i)=>{const p=g.p,hb=p.hb,r1=v=>Math.round(v*10)/10,tr=a=>DX.thin(a).map(([x,y])=>[r1(x-hb.x0),r1(hb.y1-y)]);
+  return{id:uid(),name:`${dxf.name} ${i+1}`,w:r1(g.w),h:r1(g.h),r:0,n:g.n,per:String(r1(p.koba)),st:'',stv:2,sg:'A',shape:{w:r1(g.w),h:r1(g.h),hem:p.hem,cut:tr(p.P),st:p.stP.map(tr)}}})}
+$('#dxfRep').onclick=()=>{if(!dxf)return;parts=dxfParts();ASM={items:[],st:[],use:true};asmSave();sel=0;$('#sampleNote').hidden=true;renderParts();calc();setPatName(dxf.name);patCur='';renderPatSel();$('#dxfPanel').hidden=true;msg('型紙を読み込みました')};
+$('#dxfApp').onclick=()=>{if(!dxf)return;parts=parts.concat(dxfParts());$('#sampleNote').hidden=true;renderParts();calc();$('#dxfPanel').hidden=true;msg('パーツ表に追加しました')};
+$('#dxfClose').onclick=()=>{$('#dxfPanel').hidden=true};
+
+/* ---------- 図 ---------- */
+const svg=$('#pv');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight,p=parts[sel];
+  if(!p||!W){svg.innerHTML='';$('#pvNote').textContent='';return}
+  const c=partCalc(p);if(!c.w||!c.h){svg.innerHTML='';return}
+  const pad=W<420?34:46,sc=Math.min((W-pad*2)/c.w,(H-pad*2)/c.h),w=c.w*sc,h=c.h*sc,x=(W-w)/2,y=(H-h)/2-6;
+  const r=Math.max(0,Math.min(c.r,c.w/2,c.h/2))*sc,m=(+S.mar||0)*sc,r2=Math.max(0,r-m),pt=Math.max(2,(+S.pitch||4)*sc);
+  const stitch=p.st!=='0'&&c.stOne>0;
+  if(p.shape){const S=p.shape,sw=S.w||c.w,sh=S.h||c.h,ss=Math.min((W-pad*2)/sw,(H-pad*2)/sh),ox=(W-sw*ss)/2,oy=(H-sh*ss)/2-6,P=a=>a.map(([u,v],j)=>(j?'L':'M')+(ox+u*ss).toFixed(1)+' '+(oy+v*ss).toFixed(1)).join('');
+    svg.innerHTML=`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d79a5c"/><stop offset="1" stop-color="#b06f35"/></linearGradient></defs>
+${(()=>{const hp=hemOf(S);return hp?`<path d="${P(hp)}Z" fill="#c4874a" fill-opacity=".25" stroke="#a86c33" stroke-dasharray="5 4"/>`:''})()}
+<path d="${P(S.cut)}Z" fill="url(#g)" stroke="#6e3f1c" stroke-width="2"/>
+${(p.st==='0'?[]:stPaths(p,+S_mar()||0)).map(a=>`<path d="${P(a)}" fill="none" stroke="#f0c02f" stroke-width="2" stroke-dasharray="${Math.max(2,(+S_pitch()||4)*ss*.62)} ${Math.max(1.5,(+S_pitch()||4)*ss*.38)}"/>`).join('')}
+<text x="${ox+sw*ss/2}" y="${oy+sh*ss+22}" text-anchor="middle" font-size="13" fill="currentColor">${esc(fmt(c.w,1))} × ${esc(fmt(c.h,1))} mm${S.hem?'（ヘリ返し込み）':''}</text>`;
+    svg.style.color=getComputedStyle(document.body).color;
+    $('#pvNote').textContent=`${p.name||'名称なし'}：コバ ${fmt(c.koba/(c.n||1),0)} mm／枚・縫う長さ ${fmt(c.stOne,0)} mm／枚（DXFから読み込んだ形）`;return}
+  svg.innerHTML=`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d79a5c"/><stop offset="1" stop-color="#b06f35"/></linearGradient></defs>
+<rect x="${x+4}" y="${y+6}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity=".12"/>
+<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="url(#g)" stroke="#6e3f1c" stroke-width="2.5"/>
+<rect x="${x+1.5}" y="${y+1.5}" width="${w-3}" height="${h-3}" rx="${Math.max(0,r-1.5)}" fill="none" stroke="#f3cf9f" stroke-width="1" opacity=".6"/>
+${stitch&&w>2*m&&h>2*m?`<rect x="${x+m}" y="${y+m}" width="${w-2*m}" height="${h-2*m}" rx="${r2}" fill="none" stroke="#f0c02f" stroke-width="${Math.max(1.5,Math.min(3,pt*.35))}" stroke-dasharray="${pt*.62} ${pt*.38}" stroke-linecap="round"${c.closed?'':` pathLength="${c.stOne}" stroke-dashoffset="0"`}/>`:''}
+<text x="${x+w/2}" y="${y+h+24}" text-anchor="middle" font-size="13" fill="currentColor">${esc(fmt(c.w,1))} mm</text>
+<text x="${x+w+10}" y="${y+h/2}" font-size="13" fill="currentColor" dominant-baseline="middle" transform="rotate(90 ${x+w+10} ${y+h/2})" text-anchor="middle">${esc(fmt(c.h,1))} mm</text>`;
+  svg.style.color=getComputedStyle(document.body).color;
+  $('#pvNote').textContent=`${p.name||'名称なし'}：コバ ${fmt(c.koba/c.n||0,0)} mm／枚`+(stitch?`・縫う長さ ${fmt(c.stOne,0)} mm／枚（黄色の線＝縫い線、点線の間隔＝菱目ピッチ）`:'・縫わない')+(c.closed?'':(stitch?'。指定の長さだけ縫うため、図の縫い線は全周で表示しています':''));
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+/* ---------- コピー・差し引き ---------- */
+$('#copy').onclick=async()=>{const r=calc.last;const t=`必要量 ${fmt(r.ds,1)}DS（ロス${S.loss}%込み ${fmt(r.need,0)}cm²）\nコバ ${fmt(r.koba/10,1)}cm／縫う長さ ${fmt(r.st/10,1)}cm／穴 約${r.holes}\n糸 ${fmt(r.thread,0)}cm（ピッチ${S.pitch}mm・${S.coef}倍）`+(r.price?`\n革代 ${yen(r.ds*r.price)}`:'')+'\n'+parts.map(p=>`・${p.name||'パーツ'} ${p.w}×${p.h} R${p.r} ×${p.n}`).join('\n');
+  try{await navigator.clipboard.writeText(t);msg('コピーしました')}catch(e){msg('コピーできませんでした')}};
+function msg(t){$('#msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('#msg').textContent='',3000)}
+let useArm=0;$('#use').onclick=async e=>{const L=calc.last.L;if(!L)return;const ds=+e.target.dataset.ds;
+  if(!useArm){useArm=1;e.target.textContent=`残り ${fmt(L.ds,1)} → ${fmt(Math.max(0,L.ds-ds),1)} DS。もう一度押して確定`;setTimeout(()=>{useArm=0;calc()},4000);return}
+  useArm=0;await saveLeather({...L,ds:Math.round(Math.max(0,(+L.ds||0)-ds)*10)/10,used:new Date().toISOString().slice(0,10)});msg('差し引きました')};
+
+/* ---------- 在庫 ---------- */
+let editId=null,pendingShape=null;
+const F=['Name','Kind','Th','Color','Ds','Price','From','Date','Memo'],K=['name','kind','th','color','ds','price','from','date','memo'];
+function mkThumb(src,max=140){return new Promise(res=>{if(!src){res('');return}const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*k)),h=Math.max(1,Math.round(im.height*k)),cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#e8e4de';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);try{res(cv.toDataURL('image/jpeg',.7))}catch(e){res('')}};im.onerror=()=>res('');im.src=src})}
+const thumbDone=new Set();let thumbBusy=false;
+async function backfillThumbs(){if(thumbBusy)return;thumbBusy=true;try{for(const l of leathers){if(!l.hasShape||l.thumb||thumbDone.has(l.id))continue;thumbDone.add(l.id);const sh=await loadShape(l.id);if(!sh||!sh.img)continue;const t=await mkThumb(sh.img);const cur=leathers.find(x=>x.id===l.id);if(t&&cur&&!cur.thumb)await saveLeather({...cur,thumb:t})}}finally{thumbBusy=false}}
+let pendingThumb=null,pendingFile=null;
+function showFormPhoto(src,note,canMeasure){const pv=$('#fPhotoPv');$('#fPhotoLbl').hidden=!!src&&canMeasure===false;if(!src){pv.hidden=true;return}$('#fPhotoImg').src=src;$('#fPhotoNote').textContent=note;$('#fPhotoMeasure').hidden=!canMeasure;pv.hidden=false}
+$('#fPhoto').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f){return}pendingFile=f;const u=URL.createObjectURL(f);pendingThumb=await mkThumb(u);URL.revokeObjectURL(u);showFormPhoto(pendingThumb,'この写真を一覧に使います。紙（1DS）を置いて撮った写真なら、そのまま面積も測れます。',true)});
+$('#fPhotoClr').onclick=()=>{$('#fPhotoLbl').hidden=false;pendingThumb=null;pendingFile=null;pendingShape=null;$('#fPhoto').value='';$('#fShapeNote').hidden=true;showFormPhoto(null)};
+$('#fPhotoMeasure').onclick=()=>{if(!pendingFile)return;loadFile(pendingFile);location.hash='#photo';window.scrollTo(0,0)};
+function renderStock(){
+  const q=$('#q').value.trim().toLowerCase();
+  const kf=$('#stKind').value,so=$('#stSort').value;
+  const list=leathers.filter(l=>(!q||[l.name,l.kind,l.color,l.memo,l.from].join(' ').toLowerCase().includes(q))&&(!kf||l.kind===kf)).sort((a,b)=>so==='dsd'?(+b.ds||0)-(+a.ds||0):so==='dsa'?(+a.ds||0)-(+b.ds||0):so==='new'?String(b.date||'').localeCompare(String(a.date||'')):String(a.name).localeCompare(String(b.name),'ja'));
+  {const ks=[...new Set(leathers.map(l=>l.kind).filter(Boolean))],ksel=$('#stKind');ksel.innerHTML='<option value="">すべての種類</option>'+ks.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');ksel.value=ks.includes(kf)?kf:''}
+  $('#stCount').textContent=leathers.length;
+  $('#stDs').textContent=fmt(leathers.reduce((s,l)=>s+(+l.ds||0),0),1);
+  $('#stVal').textContent=yen(leathers.reduce((s,l)=>s+(+l.ds||0)*(+l.price||0),0));
+  $('#stEmpty').hidden=leathers.length>0;$('#stEmpty').textContent=leathers.length||!q?'まだ革が登録されていません。上のフォームから追加してください。':'';
+  $('#stT').hidden=!leathers.length;
+  $('#sb').innerHTML=list.map(l=>{const meta=[l.th?fmt(l.th,1)+'mm':'',l.color,l.from,l.date,l.memo].filter(Boolean).map(esc).join('・');
+    const th=typeof l.thumb==='string'&&l.thumb.startsWith('data:image/')?`<img src="${esc(l.thumb)}" alt="">`:`<span>${esc(String(l.name||'革').slice(0,1))}</span>`;
+    return`<div class="it"><div class="it-t">${l.hasShape?`<a href="#layout" data-go="${esc(l.id)}" style="display:contents">${th}</a>`:th}</div><div class="it-m"><b>${esc(l.name)}</b>${l.kind?` <span class="chip">${esc(l.kind)}</span>`:''}${l.hasShape?' <span class="chip">形あり</span>':''}${meta?`<div class="note">${meta}</div>`:''}</div><div class="it-d"><b class="${(+l.ds||0)<3?'low':''}">${esc(fmt(l.ds,1))}</b> <span class="note">DS</span>${l.price?`<div class="note">${esc(yen(l.price))}/DS・${esc(yen((+l.ds||0)*l.price))}</div>`:''}</div><div class="it-a">${l.hasShape?`<a class="btn" href="#layout" data-go="${esc(l.id)}">配置</a>`:''}<button data-ed="${esc(l.id)}">編集</button><button class="danger" data-rm="${esc(l.id)}">削除</button></div></div>`}).join('')||'<p class="note" style="padding:12px 0">条件に合う革がありません。</p>';
+  renderSrc();calc();renderShapeTargets();[cbKind,cbColor,cbFrom].forEach(c=>c.build());setTimeout(backfillThumbs,500);
+}
+$('#q').addEventListener('input',renderStock);$('#stKind').addEventListener('change',renderStock);$('#stSort').addEventListener('change',renderStock);
+$('#f').addEventListener('submit',async e=>{e.preventDefault();const o={id:editId||uid()};F.forEach((f,i)=>{const v=$('#f'+f).value.trim();o[K[i]]=['th','ds','price'].includes(K[i])?(v===''?'':+v):v});
+  const old=leathers.find(l=>l.id===o.id);if(old)for(const k of['used','hasShape','thumb'])if(old[k]!=null)o[k]=old[k];
+  const sh=!editId?pendingShape:null;if(sh){o.hasShape=true;o.thumb=await mkThumb(sh.img)}else if(pendingThumb)o.thumb=pendingThumb;else if(editId&&pendingThumb)o.thumb=pendingThumb;await saveLeather(o);if(sh)await saveShape(o.id,sh);resetForm()});
+function resetForm(){editId=null;pendingShape=null;pendingThumb=null;pendingFile=null;showFormPhoto(null);$('#fShapeNote').hidden=true;setTimeout(cbForm,0);$('#f').reset();$('#fTitle').textContent='革を登録';$('#fSave').textContent='登録';$('#fCancel').hidden=true}
+$('#fCancel').onclick=resetForm;
+const rmArm={};
+$('#sb').addEventListener('click',async e=>{const ed=e.target.closest('[data-ed]'),rm=e.target.closest('[data-rm]');
+  if(ed){const l=leathers.find(x=>x.id===ed.dataset.ed);if(!l)return;editId=l.id;F.forEach((f,i)=>$('#f'+f).value=l[K[i]]??'');cbForm();$('#fTitle').textContent='革を編集';$('#fSave').textContent='保存';$('#fCancel').hidden=false;$('#fName').focus();$('#f').scrollIntoView({behavior:'smooth',block:'start'})}
+  const go=e.target.closest('[data-go]');if(go){LY.want=go.dataset.go}
+  if(rm){const id=rm.dataset.rm;if(!rmArm[id]){rmArm[id]=1;rm.textContent='本当に削除';setTimeout(()=>{delete rmArm[id];rm.textContent='削除'},3500);return}await removeLeather(id)}});
+
+async function saveLeather(o){
+  if(db){try{await db.collection('leathers').doc(o.id).set(o)}catch(err){showErr(err)}}
+  else{const i=leathers.findIndex(l=>l.id===o.id);if(i<0)leathers.push(o);else leathers[i]=o;ls.set('lt_leathers',leathers);renderStock()}
+}
+async function removeLeather(id){
+  if(db){try{await db.collection('leathers').doc(id).delete()}catch(err){showErr(err)}}
+  else{leathers=leathers.filter(l=>l.id!==id);ls.set('lt_leathers',leathers);renderStock()}
+  removeShape(id)
+}
+function showErr(err){$('#saveNote').textContent='保存できませんでした（'+(err&&err.code||'エラー')+'）。少し待ってからもう一度試してください。'}
+function useLocal(){db=null;leathers=ls.get('lt_leathers',[]);patterns=ls.get('lt_patterns',[]);$('#saveNote').textContent='データはこの端末の中だけに保存しています（サーバーには送りません）。機種変更や別の端末へ移す時は、下の「バックアップ」を使ってください。';renderStock()}
+
+/* ---------- タブ ---------- */
+/* ---------- 写真で測る ---------- */
+const P={w:0,h:0,rgb:null,pts:[],seed:null,mask:null,eff:null,ds:0,drag:null,off:[0,0],poly:[],seeds:[]};
+const cv=$('#ph'),cx=cv.getContext('2d'),base=document.createElement('canvas'),bx=base.getContext('2d',{willReadFrequently:true}),ov=document.createElement('canvas'),ox=ov.getContext('2d'),lp=$('#loupe'),lx=lp.getContext('2d');
+function loadFile(f){if(!f||!/^image\//.test(f.type))return;const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const s=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));P.w=Math.max(1,Math.round(im.naturalWidth*s));P.h=Math.max(1,Math.round(im.naturalHeight*s));
+    for(const c of[cv,base,ov]){c.width=P.w;c.height=P.h}bx.drawImage(im,0,0,P.w,P.h);URL.revokeObjectURL(url);
+    P.rgb=blur(bx.getImageData(0,0,P.w,P.h).data,P.w,P.h);P.pts=[];P.poly=[];P.seeds=[];P.mask=null;P.eff=null;P.ds=0;
+    $('#phEmpty').hidden=true;$('#phStage').hidden=false;$('#phTools').hidden=false;$('#phWarn').textContent='';phAll()};
+  im.onerror=()=>{URL.revokeObjectURL(url);$('#phWarn').textContent='この画像は読み込めませんでした。JPEGかPNGで試してください。'};im.src=url}
+$('#phFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];loadFile(f);e.target.value=''});
+const dz=$('#phEmpty');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');loadFile(e.dataTransfer.files[0])});
+function blur(d,w,h){const o=new Uint8ClampedArray(w*h*3);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let r=0,g=0,b=0,n=0;for(let j=-1;j<=1;j++){const yy=y+j;if(yy<0||yy>=h)continue;for(let i=-1;i<=1;i++){const xx=x+i;if(xx<0||xx>=w)continue;const k=(yy*w+xx)*4;r+=d[k];g+=d[k+1];b+=d[k+2];n++}}const q=(y*w+x)*3;o[q]=r/n;o[q+1]=g/n;o[q+2]=b/n}return o}
+function flood(src,start,w,h){const n=w*h,out=new Uint8Array(n),st=new Int32Array(n);let sp=0;st[sp++]=start;out[start]=1;
+  const push=j=>{if(src[j]&&!out[j]){out[j]=1;st[sp++]=j}};
+  while(sp){const i=st[--sp],x=i%w;if(x>0)push(i-1);if(x<w-1)push(i+1);if(i>=w)push(i-w);if(i<n-w)push(i+w)}return out}
+function largest(m,w,h){const n=w*h,lab=new Int32Array(n),st=new Int32Array(n);let id=0,best=0,bs=0;
+  for(let s=0;s<n;s++){if(!m[s]||lab[s])continue;id++;let sp=0,cnt=0;st[sp++]=s;lab[s]=id;const push=j=>{if(m[j]&&!lab[j]){lab[j]=id;st[sp++]=j}};
+    while(sp){const i=st[--sp],x=i%w;cnt++;if(x>0)push(i-1);if(x<w-1)push(i+1);if(i>=w)push(i-w);if(i<n-w)push(i+w)}
+    if(cnt>bs){bs=cnt;best=id}}
+  const o=new Uint8Array(n);for(let i=0;i<n;i++)o[i]=lab[i]===best?1:0;return o}
+function fillHoles(m,w,h){const n=w*h,out=new Uint8Array(n),st=new Int32Array(n);let sp=0;const push=j=>{if(!m[j]&&!out[j]){out[j]=1;st[sp++]=j}};
+  for(let x=0;x<w;x++){push(x);push(n-w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+  while(sp){const i=st[--sp],x=i%w;if(x>0)push(i-1);if(x<w-1)push(i+1);if(i>=w)push(i-w);if(i<n-w)push(i+w)}
+  const o=new Uint8Array(n);for(let i=0;i<n;i++)o[i]=out[i]?0:1;return o}
+function regionFor(sd){const w=P.w,h=P.h,n=w*h,rgb=P.rgb,tol=+$('#phTol').value,t2=tol*tol,sx=sd.x,sy=sd.y;
+  let r=0,g=0,b=0,c=0;for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){const x=Math.min(w-1,Math.max(0,sx+i)),y=Math.min(h-1,Math.max(0,sy+j)),k=(y*w+x)*3;r+=rgb[k];g+=rgb[k+1];b+=rgb[k+2];c++}r/=c;g/=c;b/=c;
+  const sim=new Uint8Array(n);for(let i=0,k=0;i<n;i++,k+=3){const dr=rgb[k]-r,dg=rgb[k+1]-g,db=rgb[k+2]-b;sim[i]=dr*dr+dg*dg+db*db<=t2?1:0}
+  const s0=sy*w+sx;sim[s0]=1;let m=flood(sim,s0,w,h);
+  if(sd.mode==='bg'){for(let i=0;i<n;i++)m[i]=m[i]?0:1;m=largest(m,w,h)}
+  return m}
+function segment(){if(!P.rgb||isTrace())return;if(!P.seeds.length){P.mask=null;return}const w=P.w,h=P.h,n=w*h;let m=new Uint8Array(n);const subs=[];
+  for(const sd of P.seeds){const r=regionFor(sd);if(sd.op==='sub')subs.push(r);else for(let i=0;i<n;i++)if(r[i])m[i]=1}
+  if($('#phFill').checked)m=fillHoles(m,w,h);
+  for(const r of subs)for(let i=0;i<n;i++)if(r[i])m[i]=0;
+  P.mask=m}
+function ordered(){if(P.pts.length<4)return null;const c=P.pts.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4],[0,0]);
+  const s=[...P.pts].sort((a,b)=>Math.atan2(a[1]-c[1],a[0]-c[0])-Math.atan2(b[1]-c[1],b[0]-c[0]));let k=0;s.forEach((p,i)=>{if(p[0]+p[1]<s[k][0]+s[k][1])k=i});return s.slice(k).concat(s.slice(0,k))}
+function convex(q){let sg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],c=q[(i+2)%4],z=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(z)<1e-6)return false;if(!sg)sg=Math.sign(z);else if(Math.sign(z)!==sg)return false}return true}
+function refDims(){const v=$('#phRef').value;if(v==='c')return[+$('#phW').value||100,+$('#phH').value||100];return v.split('x').map(Number)}
+function homog(src,dst){const A=[],b=[];for(let k=0;k<4;k++){const[x,y]=src[k],[u,v]=dst[k];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
+  for(let i=0;i<8;i++){let m=i;for(let r=i+1;r<8;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];const pv=A[i][i];if(Math.abs(pv)<1e-12)return null;
+    for(let r=0;r<8;r++){if(r===i)continue;const f=A[r][i]/pv;if(!f)continue;for(let c=i;c<8;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
+  return b.map((v,i)=>v/A[i][i]).concat(1)}
+function withQuad(m){const q=ordered();if(!q||!convex(q))return m;const val=$('#phPlace').value==='on'?1:0,o=m.slice(),w=P.w,xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);
+  const x0=Math.max(0,Math.floor(Math.min(...xs))),x1=Math.min(w-1,Math.ceil(Math.max(...xs))),y0=Math.max(0,Math.floor(Math.min(...ys))),y1=Math.min(P.h-1,Math.ceil(Math.max(...ys)));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){let ins=true;for(let i=0;i<4&&ins;i++){const a=q[i],b=q[(i+1)%4];if((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0])<0)ins=false}if(ins)o[y*w+x]=val}return o}
+function area(m){const q=ordered();if(!q||!m||!convex(q))return null;let[W,H]=refDims();const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),e1=d(q[0],q[1])+d(q[2],q[3]),e2=d(q[1],q[2])+d(q[3],q[0]);if((e1>e2)!==(W>H))[W,H]=[H,W];
+  const w=P.w,n=w*P.h;let s=0,cnt=0,bd=0,warn='';
+  if($('#phPersp').value==='off'){let qa=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];qa+=a[0]*b[1]-b[0]*a[1]}qa=Math.abs(qa)/2;if(!qa)return null;
+    for(let y=0;y<P.h;y++)for(let x=0;x<w;x++){if(!m[y*w+x])continue;cnt++;if(x===0||y===0||x===w-1||y===P.h-1)bd++}
+    s=cnt*W*H/qa;const s1=Math.abs(d(q[0],q[1])-d(q[2],q[3]))/(e1/2),s2=Math.abs(d(q[1],q[2])-d(q[3],q[0]))/(e2/2);
+    if(Math.max(s1,s2)>.1)warn='紙の形がゆがんで写っています。斜めから撮った写真なら「傾き補正」を「する」にしてください。'}
+  else{const h=homog(q,[[0,0],[W,0],[W,H],[0,H]]);if(!h)return null;
+    const det=h[0]*(h[4]*h[8]-h[5]*h[7])-h[1]*(h[3]*h[8]-h[5]*h[6])+h[2]*(h[3]*h[7]-h[4]*h[6]);
+    for(let y=0;y<P.h;y++){const wy=h[7]*(y+.5)+h[8];for(let x=0;x<w;x++){const i=y*w+x;if(!m[i])continue;cnt++;if(x===0||y===0||x===w-1||y===P.h-1)bd++;const ww=h[6]*(x+.5)+wy;s+=1/Math.abs(ww*ww*ww)}}
+    s*=Math.abs(det);const ws=[[0,0],[w,0],[0,P.h],[w,P.h]].map(([x,y])=>h[6]*x+h[7]*y+1);
+    if(ws.some(v=>Math.sign(v)!==Math.sign(ws[0])))warn='四隅の位置を確認してください。';
+    else{const a=ws.map(Math.abs);if(Math.max(...a)/Math.min(...a)>1.35)warn='傾きが大きく補正されています。基準が小さいと誤差が出やすいので、真上から撮った写真なら「傾き補正」を「しない」にしてください。'}}
+  if(cnt>n*.92)warn='写真のほぼ全体を革として数えています。許容範囲を下げるか、背景をタップしてください。';
+  else if(bd>(w+P.h)*.15)warn='革が写真の端で切れている可能性があります。革全体が写っているか確認してください。';
+  return{mm2:s,warn}}
+function polyMask(){const w=P.w,h=P.h;ox.clearRect(0,0,w,h);ox.fillStyle='#000';ox.beginPath();P.poly.forEach((p,i)=>i?ox.lineTo(p[0],p[1]):ox.moveTo(p[0],p[1]));ox.closePath();ox.fill();
+  const d=ox.getImageData(0,0,w,h).data,m=new Uint8Array(w*h);for(let i=0;i<w*h;i++)m[i]=d[i*4+3]>127?1:0;return m}
+const isTrace=()=>$('#phMeth').value==='trace';
+function paintMask(m){const w=P.w,h=P.h,n=w*h,id=ox.createImageData(w,h),d=id.data,t=Math.max(2,Math.round(kScale()*1.5));
+  for(let i=0;i<n;i++){if(!m[i])continue;const x=i%w,k=i*4;let e=x<t||x>w-1-t||i<t*w||i>=n-t*w;if(!e)e=!m[i-1]||!m[i+1]||!m[i-w]||!m[i+w]||!m[i-t]||!m[i+t]||!m[i-t*w]||!m[i+t*w];
+    if(e){d[k]=59;d[k+1]=35;d[k+2]=23;d[k+3]=255}else{d[k]=240;d[k+1]=192;d[k+2]=47;d[k+3]=105}}ox.putImageData(id,0,0)}
+const kScale=()=>P.w/(cv.getBoundingClientRect().width||P.w);
+function phDraw(){if(!P.rgb)return;cx.drawImage(base,0,0);if(P.eff)cx.drawImage(ov,0,0);const k=kScale(),q=P.pts.length===4?ordered():P.pts,dr=P.drag;
+  if(P.pts.length===4){cx.lineWidth=2.5*k;cx.strokeStyle='#f0c02f';cx.beginPath();q.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke()}
+  P.pts.forEach((p,i)=>{cx.beginPath();cx.arc(p[0],p[1],9*k,0,7);cx.fillStyle=dr&&dr.t==='c'&&dr.i===i?'#fff':'#f0c02f';cx.fill();cx.lineWidth=2*k;cx.strokeStyle='#3b2317';cx.stroke()});
+  if(isTrace()&&P.poly.length){cx.lineWidth=2.5*k;cx.strokeStyle='#f0c02f';cx.beginPath();P.poly.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));if(P.poly.length>2)cx.closePath();cx.stroke();
+    P.poly.forEach((p,i)=>{cx.beginPath();cx.arc(p[0],p[1],6*k,0,7);cx.fillStyle=dr&&dr.t==='o'&&dr.i===i?'#f0c02f':'#fff';cx.fill();cx.lineWidth=2*k;cx.strokeStyle='#3b2317';cx.stroke()})}
+  if(!isTrace())for(const sd of P.seeds){const x=sd.x,y=sd.y;cx.lineWidth=3*k;cx.strokeStyle=sd.op==='sub'?'#ff5a5a':'#fff';cx.beginPath();cx.moveTo(x-11*k,y);cx.lineTo(x+11*k,y);if(sd.op!=='sub'){cx.moveTo(x,y-11*k);cx.lineTo(x,y+11*k)}cx.stroke()}}
+function phAll(recalc=true){const n=P.pts.length,tr=isTrace(),mode=$('#phMode').value==='hide'?'革':'背景';let warn='';
+  if(!P.rgb){$('#phStep').textContent='写真を選んでください';return}
+  if(recalc){if(tr)P.mask=P.poly.length>2?polyMask():null;P.eff=P.mask?withQuad(P.mask):null;if(P.eff)paintMask(P.eff);P.ds=0;
+    if(n===4&&!convex(ordered()))warn='四隅の位置がおかしいようです。紙の角に合わせ直してください。';
+    else if(n===4&&P.eff){const r=area(P.eff);if(r){P.ds=r.mm2/1e4;warn=r.warn}}
+    $('#phDs').textContent=P.ds?fmt(P.ds,1):'—';$('#phSub').textContent=P.ds?`${fmt(P.ds*100,0)} cm²・約${fmt(P.ds/9.29,1)} sq ft`:'';
+    $('#phReg').disabled=!P.ds;$('#phSave').disabled=!P.ds||!$('#phTo').value;$('#phWarn').textContent=warn}
+  $('#phStep').textContent=n<4?`① 紙の四隅をタップ（${n}/4）`:tr?(P.poly.length<3?`② 革の縁を順番にタップ（${P.poly.length}点）`:`③ 縁に沿って点を足して形を整える（${P.poly.length}点）`):!P.seeds.length?`② ${mode}の上をタップ`:`③ 黄色の範囲を確認（${P.seeds.length}か所選択中）。足りない所は「範囲を追加」で追加`;
+  if(n<4)$('#phSub').textContent='押したまま動かすと拡大鏡で角を合わせられます';
+  else if(tr&&!P.ds)$('#phSub').textContent='点はドラッグで動かせます。線の上をタップすると間に点を追加';
+  phDraw()}
+const toImg=e=>{const r=cv.getBoundingClientRect();return[Math.max(0,Math.min(P.w-1,(e.clientX-r.left)*P.w/r.width)),Math.max(0,Math.min(P.h-1,(e.clientY-r.top)*P.h/r.height))]};
+function loupe(p){lp.hidden=false;const S=128,z=Math.max(2,Math.min(4,2/kScale()*4)),s=S/z;lx.imageSmoothingEnabled=false;lx.fillStyle='#000';lx.fillRect(0,0,S,S);lx.drawImage(base,p[0]-s/2,p[1]-s/2,s,s,0,0,S,S);
+  lx.strokeStyle='#f0c02f';lx.lineWidth=1.5;lx.beginPath();lx.moveTo(S/2,0);lx.lineTo(S/2,S);lx.moveTo(0,S/2);lx.lineTo(S,S/2);lx.stroke();
+  const near=p[0]/P.w<.4&&p[1]/P.h<.4;lp.style.left=near?'auto':'16px';lp.style.right=near?'16px':'auto'}
+cv.addEventListener('pointerdown',e=>{if(!P.rgb)return;e.preventDefault();const p=toImg(e),R=24*kScale(),tr=isTrace(),hit=a=>a.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<R);
+  let d=null,i=hit(P.pts);if(i>=0)d={t:'c',i};
+  if(!d&&tr&&P.pts.length===4){const j=hit(P.poly);if(j>=0)d={t:'o',i:j}}
+  if(!d&&P.pts.length<4){P.pts.push(p);d={t:'c',i:P.pts.length-1}}
+  else if(!d&&tr){let bi=-1,bd=R*.7;if(P.poly.length>2)for(let k=0;k<P.poly.length;k++){const dd=DX.segD(p,P.poly[k],P.poly[(k+1)%P.poly.length]);if(dd<bd){bd=dd;bi=k}}
+    if(bi>=0){P.poly.splice(bi+1,0,p);d={t:'o',i:bi+1}}else{P.poly.push(p);d={t:'o',i:P.poly.length-1}}}
+  if(d){const a=d.t==='c'?P.pts:P.poly;P.off=[a[d.i][0]-p[0],a[d.i][1]-p[1]];P.drag=d;try{cv.setPointerCapture(e.pointerId)}catch(_){}loupe(a[d.i]);phAll(false);return}
+  const op=e.shiftKey||e.ctrlKey||e.metaKey?'add':e.altKey?'sub':$('#phTap').value,sd={x:Math.round(p[0]),y:Math.round(p[1]),op:op==='sub'?'sub':'add',mode:$('#phMode').value};
+  if(op==='new')P.seeds=[sd];else P.seeds.push(sd);segment();phAll()});
+cv.addEventListener('pointermove',e=>{if(!P.drag)return;const t=toImg(e),p=[Math.max(0,Math.min(P.w-1,t[0]+P.off[0])),Math.max(0,Math.min(P.h-1,t[1]+P.off[1]))];(P.drag.t==='c'?P.pts:P.poly)[P.drag.i]=p;loupe(p);phDraw()});
+$('#phPlace').addEventListener('change',()=>phAll());
+$('#phPersp').addEventListener('change',()=>phAll());
+$('#phMeth').addEventListener('change',()=>{const tr=isTrace();document.querySelectorAll('.autoOnly').forEach(el=>el.hidden=tr);$('#phTraceBtns').hidden=!tr;P.mask=null;if(!tr&&P.seeds.length)segment();phAll()});
+$('#phUndo').onclick=()=>{P.poly.pop();phAll()};
+$('#phPolyClr').onclick=()=>{P.poly=[];phAll()};
+const endDrag=()=>{if(!P.drag)return;P.drag=null;lp.hidden=true;phAll()};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+let tolT;$('#phTol').addEventListener('input',e=>{$('#phTolV').textContent=e.target.value;clearTimeout(tolT);tolT=setTimeout(()=>{segment();phAll()},120)});
+$('#phFill').addEventListener('change',()=>{segment();phAll()});
+$('#phMode').addEventListener('change',()=>{});
+const segSync=()=>document.querySelectorAll('[data-tap]').forEach(b=>b.classList.toggle('on',b.dataset.tap===$('#phTap').value));
+$('#phTools').addEventListener('click',e=>{const b=e.target.closest('[data-tap]');if(b){$('#phTap').value=b.dataset.tap;segSync()}if(e.target.closest('[data-sd]'))$('#phSdUndo').click()});
+$('#phTap').addEventListener('change',segSync);
+$('#phSdUndo').onclick=()=>{P.seeds.pop();segment();phAll()};
+$('#phSdClr').onclick=()=>{P.seeds=[];segment();phAll()};
+$('#phRef').addEventListener('change',e=>{const c=e.target.value==='c';$('#phCw').hidden=!c;$('#phCh').hidden=!c;phAll()});
+['#phW','#phH'].forEach(id=>$(id).addEventListener('input',()=>phAll()));
+$('#phRedo').onclick=()=>{P.pts=[];phAll()};
+$('#phReg').onclick=async()=>{if(!P.ds)return;const sh=buildShape();if(editId)resetForm();pendingShape=sh;$('#fShapeNote').hidden=!sh;if(sh){const t=await mkThumb(sh.img);pendingThumb=null;showFormPhoto(t,'写真で測った革の画像を一覧に使います（形も一緒に保存されます）。',false)}$('#fDs').value=Math.round(P.ds*10)/10;if(!$('#fMemo').value)$('#fMemo').value='写真で計測（'+new Date().toLocaleDateString('ja-JP')+'）';location.hash='#stock';setTimeout(()=>$('#fName').focus(),50)};
+const ro2=new ResizeObserver(()=>phDraw());ro2.observe(cv);
+
+/* ---------- 配置 ---------- */
+const LY={res:null,want:null,id:null,shape:null,img:null,hide:null,used:null,defM:null,draft:null};const lyc=$('#ly'),lyx=lyc.getContext('2d');
+const rle=m=>{const o=[];let v=0,n=0;for(let i=0;i<m.length;i++){if(m[i]===v)n++;else{o.push(n.toString(36));v=m[i];n=1}}o.push(n.toString(36));return o.join(',')};
+const unrle=(str,len)=>{const m=new Uint8Array(len);let i=0,v=0;for(const t of String(str||'').split(',')){const n=parseInt(t,36)||0;if(v)m.fill(1,i,Math.min(len,i+n));i+=n;v^=1}return m};
+function mmMap(){const q=ordered();if(!q||!convex(q))return null;let[W,H]=refDims();const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),e1=d(q[0],q[1])+d(q[2],q[3]),e2=d(q[1],q[2])+d(q[3],q[0]);if((e1>e2)!==(W>H))[W,H]=[H,W];
+  if($('#phPersp').value==='off'){let qa=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];qa+=a[0]*b[1]-b[0]*a[1]}const k=Math.sqrt(W*H/(Math.abs(qa)/2));return{fwd:(x,y)=>[x*k,y*k],inv:(X,Y)=>[X/k,Y/k]}}
+  const h=homog(q,[[0,0],[W,0],[W,H],[0,H]]);if(!h)return null;
+  const[a,b,c,d2,e,f,g,hh,i]=h,A=e*i-f*hh,B=-(d2*i-f*g),Cc=d2*hh-e*g,det=a*A+b*B+c*Cc;if(!det)return null;
+  const inv=[A,-(b*i-c*hh),b*f-c*e,B,a*i-c*g,-(a*f-c*d2),Cc,-(a*hh-b*g),a*e-b*d2].map(v=>v/det);
+  const ap=(M,x,y)=>{const w=M[6]*x+M[7]*y+M[8];return[(M[0]*x+M[1]*y+M[2])/w,(M[3]*x+M[4]*y+M[5])/w]};
+  return{fwd:(x,y)=>ap(h,x,y),inv:(X,Y)=>ap(inv,X,Y)}}
+function buildShape(){const T=mmMap();if(!T||!P.eff)return null;const m=P.eff,w=P.w,h=P.h;let x0=w,y0=h,x1=0,y1=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(m[y*w+x]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  const cs=[[x0,y0],[x1+1,y0],[x0,y1+1],[x1+1,y1+1]].map(([x,y])=>T.fwd(x,y)),mx0=Math.min(...cs.map(p=>p[0])),my0=Math.min(...cs.map(p=>p[1])),mx1=Math.max(...cs.map(p=>p[0])),my1=Math.max(...cs.map(p=>p[1]));
+  let c=2;while(((mx1-mx0)/c)*((my1-my0)/c)>420000)c+=.5;const GW=Math.ceil((mx1-mx0)/c),GH=Math.ceil((my1-my0)/c);if(GW<2||GH<2)return null;
+  const hide=new Uint8Array(GW*GH),cvs=document.createElement('canvas');cvs.width=GW;cvs.height=GH;const g2=cvs.getContext('2d'),img=g2.createImageData(GW,GH),bd=bx.getImageData(0,0,w,h).data;
+  for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){const g=gy*GW+gx,o=g*4,[px,py]=T.inv(mx0+(gx+.5)*c,my0+(gy+.5)*c),ix=Math.floor(px),iy=Math.floor(py);img.data[o+3]=255;
+    if(ix>=0&&iy>=0&&ix<w&&iy<h&&m[iy*w+ix]){const k=(iy*w+ix)*4;hide[g]=1;img.data[o]=bd[k];img.data[o+1]=bd[k+1];img.data[o+2]=bd[k+2]}else{img.data[o]=232;img.data[o+1]=228;img.data[o+2]=222}}
+  g2.putImageData(img,0,0);let url='';for(const q of[.75,.6,.45,.35]){url=cvs.toDataURL('image/jpeg',q);if(url.length<200000)break}
+  return{c,GW,GH,img:url,hide:rle(hide),defects:[],cuts:[]}}
+async function saveShape(id,sh){if(db){try{await db.doc('shapes/'+id).set(sh);return true}catch(err){showErr(err);return false}}
+  ls.set('lt_shape_'+id,sh);return true}
+async function loadShape(id){if(db){try{const d=await db.doc('shapes/'+id).get();return d.exists?{...d.data()}:null}catch(e){return null}}return ls.get('lt_shape_'+id,null)}
+async function removeShape(id){if(db){try{await db.doc('shapes/'+id).delete()}catch(e){}}else{ls.del('lt_shape_'+id)}}
+function renderShapeTargets(){const sel=$('#phTo'),cur=sel.value;sel.innerHTML='<option value="">形を保存する在庫の革を選ぶ</option>'+leathers.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}${l.hasShape?'（形あり・上書き）':''}</option>`).join('');sel.value=leathers.some(l=>l.id===cur)?cur:'';
+  $('#phSave').disabled=!P.ds||!sel.value;
+  const ls2=$('#lySel'),c2=LY.want||LY.id||ls2.value,withS=leathers.filter(l=>l.hasShape);
+  ls2.innerHTML=withS.length?withS.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}（残り${esc(fmt(l.ds,1))}DS）</option>`).join(''):'<option value="">形を保存した革がありません</option>';
+  if(withS.some(l=>l.id===c2))ls2.value=c2;if(location.hash==='#layout')lyCheck()}
+$('#phTo').addEventListener('change',()=>{$('#phSave').disabled=!P.ds||!$('#phTo').value});
+$('#phSave').onclick=async()=>{const id=$('#phTo').value,L=leathers.find(l=>l.id===id);if(!L||!P.ds)return;const sh=buildShape();if(!sh)return;
+  $('#phSaveMsg').textContent='保存しています…';if(await saveShape(id,sh)){await saveLeather({...L,hasShape:true,ds:Math.round(P.ds*10)/10,thumb:await mkThumb(sh.img)});$('#phSaveMsg').textContent=`「${L.name}」に形を保存しました（面積も${fmt(P.ds,1)}DSに更新）。「配置」タブで型紙を並べられます。`;if(LY.id===id)LY.id=null}};
+function defMask(sh){const m=new Uint8Array(sh.GW*sh.GH),c=sh.c;for(const poly of(sh.defects||[]).concat(sh.keeps||[])){if(poly.length<3)continue;const b=DX.bb(poly);
+  const cl=[poly.concat([poly[0]])],e=c*.72;for(let gy=Math.max(0,Math.floor((b.y0-e)/c));gy<=Math.min(sh.GH-1,Math.ceil((b.y1+e)/c));gy++)for(let gx=Math.max(0,Math.floor((b.x0-e)/c));gx<=Math.min(sh.GW-1,Math.ceil((b.x1+e)/c));gx++){const pt=[(gx+.5)*c,(gy+.5)*c];if(DX.pip(pt,poly)||DX.minD(pt,cl)<=e)m[gy*sh.GW+gx]=1}}return m}
+function usedMask(sh){const n=sh.GW*sh.GH,m=new Uint8Array(n);for(const ct of sh.cuts||[]){const u=unrle(ct.rle,n);for(let i=0;i<n;i++)if(u[i])m[i]=1}return m}
+async function lyCheck(){renderPatSel();const sel=$('#lySel');if(LY.want&&[...sel.options].some(o=>o.value===LY.want))sel.value=LY.want;LY.want=null;const id=sel.value;
+  if(id&&id!==LY.id){LY.id=id;LY.res=null;LY.draft=null;LY.shape=null;LY.anchor=null;$('#lyInfo').textContent='読み込み中…';const sh=await loadShape(id);if(LY.id!==id)return;
+    if(sh){LY.shape=sh;LY.hide=unrle(sh.hide,sh.GW*sh.GH);LY.used=usedMask(sh);LY.defM=defMask(sh);const im=new Image();im.onload=()=>{LY.img=im;lyDraw()};im.src=sh.img}else LY.shape=null}
+  if(!id){LY.id=null;LY.shape=null}
+  const sh=LY.shape,hasParts=parts.some(p=>+p.w>0&&+p.h>0&&+p.n>0);
+  $('#lyEmpty').hidden=!!sh;$('#lyStage').hidden=!sh;$('#lyTools').hidden=!sh;$('#lyRun').disabled=!(sh&&hasParts);
+  $('#lyEmpty').textContent=!leathers.some(l=>l.hasShape)?'「写真で測る」で革を測り、在庫に形を保存すると、ここで型紙を並べられます。':!sh?'革の形を読み込めませんでした。':'';
+  if(sh){let hc=0,uc=0;for(let i=0;i<LY.hide.length;i++){if(LY.hide[i]){hc++;if(LY.used[i])uc++}}const a=sh.c*sh.c/1e4;
+    $('#lyInfo').textContent=`元の面積 ${fmt(hc*a,1)} DS・裁断済み ${fmt(uc*a,1)} DS・傷 ${(sh.defects||[]).length}か所・残す範囲 ${(sh.keeps||[]).length}か所`+(hasParts?'':'・パーツ表が空です');
+    $('#lyHist').innerHTML=(sh.cuts||[]).length?'<h2 style="margin-top:16px;font-size:16px">裁断の記録</h2>'+sh.cuts.map(ct=>`<div class="note">${esc(ct.date)}　${esc(ct.label)}</div>`).join(''):'';
+    $('#lyUndo').disabled=!(sh.cuts||[]).length}
+  $('#lyCut').disabled=!(LY.res&&LY.res.placed.some(o=>!o.partial));lyDraw()}
+$('#lySel').addEventListener('change',()=>lyCheck());
+function rrPoly(w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));if(!r)return[[0,0],[w,0],[w,h],[0,h]];const o=[],arc=(cx,cy,a0)=>{for(let j=0;j<=6;j++){const a=a0+j/6*Math.PI/2;o.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}};
+  arc(w-r,r,-Math.PI/2);arc(w-r,h-r,0);arc(r,h-r,Math.PI/2);arc(r,r,Math.PI);return o}
+function lyRaster(poly,dil,c){const b=DX.bb(poly),x0=b.x0-dil,y0=b.y0-dil,cw=Math.max(1,Math.ceil((b.x1-b.x0+2*dil)/c)),ch=Math.max(1,Math.ceil((b.y1-b.y0+2*dil)/c)),g=new Uint8Array(cw*ch),n=poly.length;
+  for(let j=0;j<ch;j++){const Y=y0+(j+.5)*c,xs=[];for(let i=0,k=n-1;i<n;k=i++){const a=poly[i],q=poly[k];if((a[1]>Y)!==(q[1]>Y))xs.push(a[0]+(Y-a[1])*(q[0]-a[0])/(q[1]-a[1]))}xs.sort((u,v)=>u-v);
+    for(let t=0;t+1<xs.length;t+=2){const i0=Math.max(0,Math.ceil((xs[t]-x0)/c-.5)),i1=Math.min(cw-1,Math.floor((xs[t+1]-x0)/c-.5));for(let i=i0;i<=i1;i++)g[j*cw+i]=1}}
+  let out=g;const R=dil/c;if(R>0){out=new Uint8Array(cw*ch);const Ri=Math.ceil(R),pre=new Int32Array(cw+1);
+    for(let j=0;j<ch;j++){pre[0]=0;for(let i=0;i<cw;i++)pre[i+1]=pre[i]+g[j*cw+i];
+      for(let dy=-Ri;dy<=Ri;dy++){const y=j+dy;if(y<0||y>=ch||dy*dy>R*R)continue;const w=Math.floor(Math.sqrt(R*R-dy*dy));for(let i=0;i<cw;i++){if(out[y*cw+i])continue;if(pre[Math.min(cw,i+w+1)]-pre[Math.max(0,i-w)]>0)out[y*cw+i]=1}}}}
+  const ring=[];for(let j=-1;j<=ch;j++)for(let i=-1;i<=cw;i++){const inn=i>=0&&j>=0&&i<cw&&j<ch&&out[j*cw+i];if(inn)continue;const f=(x,y)=>x>=0&&y>=0&&x<cw&&y<ch&&out[y*cw+x];if(f(i-1,j)||f(i+1,j)||f(i,j-1)||f(i,j+1))ring.push(i,j)}
+  const rows=[];let cells=0;for(let j=0;j<ch;j++){const runs=[];let s2=-1;for(let i=0;i<cw;i++){if(out[j*cw+i]){cells++;if(s2<0)s2=i}else if(s2>=0){runs.push([s2,i-1]);s2=-1}}if(s2>=0)runs.push([s2,cw-1]);rows.push(runs)}
+  return{rows,cw,ch,x0,y0,cells,ring}}
+function offsetPoly(P,d){let pts=P.filter((p,i)=>i===0||Math.hypot(p[0]-P[i-1][0],p[1]-P[i-1][1])>.05);if(pts.length>2&&Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1])<.05)pts=pts.slice(0,-1);
+  const n=pts.length;if(n<3||!d)return pts.slice();const sg=DX.area(pts)>0?1:-1,out=[];
+  const nrm=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[sg*dy/l,-sg*dx/l]};
+  for(let i=0;i<n;i++){const pv=pts[(i-1+n)%n],p=pts[i],nx=pts[(i+1)%n],n1=nrm(pv,p),n2=nrm(p,nx),a1=[pv[0]+n1[0]*d,pv[1]+n1[1]*d],u1=[p[0]-pv[0],p[1]-pv[1]],a2=[p[0]+n2[0]*d,p[1]+n2[1]*d],u2=[nx[0]-p[0],nx[1]-p[1]];
+    const den=u1[0]*u2[1]-u1[1]*u2[0];let q=null;if(Math.abs(den)>1e-9){const t=((a2[0]-a1[0])*u2[1]-(a2[1]-a1[1])*u2[0])/den;q=[a1[0]+t*u1[0],a1[1]+t*u1[1]]}
+    if(!q||Math.hypot(q[0]-p[0],q[1]-p[1])>Math.abs(d)*3){out.push([p[0]+n1[0]*d,p[1]+n1[1]*d],[p[0]+n2[0]*d,p[1]+n2[1]*d])}else out.push(q)}
+  return out}
+const lyAngles=v=>v==='r45'?[0,45,90,135,180,225,270,315]:v==='r15'?Array.from({length:24},(_,i)=>i*15):v==='g10'?[0,10,20,340,350,180,170,190,160,200]:v==='g0'?[0,180]:v==='none'?[0]:[0,90,180,270];
+function lyRun(){const sh=LY.shape;if(!sh)return;const c=sh.c,GW=sh.GW,GH=sh.GH,gap=Math.max(0,+$('#lyGap').value||0),edge=Math.max(0,+$('#lyEdge').value||0),angs=lyAngles($('#lyRot').value),mode=$('#lyMode').value;
+  let fr=new Uint8Array(GW*GH);for(let i=0;i<fr.length;i++)fr[i]=LY.hide[i]&&!LY.used[i]?1:0;
+  for(let t=0;t<Math.round(edge/c);t++){const nf=fr.slice();for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){const g=gy*GW+gx;if(!fr[g])continue;if(gx===0||gy===0||gx===GW-1||gy===GH-1||!fr[g-1]||!fr[g+1]||!fr[g-GW]||!fr[g+GW])nf[g]=0}fr=nf}
+  for(let i=0;i<fr.length;i++)if(LY.defM[i])fr[i]=0;
+  const types=parts.map((p,ti)=>{const pw=+p.w||0,ph=+p.h||0,n=Math.max(0,Math.round(+p.n||0));if(!pw||!ph||!n)return null;let poly,hem=0;
+      if(p.shape&&p.shape.cut&&p.shape.cut.length>2){poly=p.shape.cut;const b=DX.bb(poly);hem=p.shape.hem?Math.max(0,((p.shape.w-(b.x1-b.x0))+(p.shape.h-(b.y1-b.y0)))/4):0}else poly=rrPoly(pw,ph,+p.r||0);
+      const hp=hem>0?offsetPoly(poly,hem):null;
+      const rots=angs.map(A=>{const ca=Math.cos(A*Math.PI/180),sa=Math.sin(A*Math.PI/180),rt=([x,y])=>[x*ca-y*sa,x*sa+y*ca],rp=poly.map(rt),rh=hp?hp.map(rt):null,r=lyRaster(rh||rp,gap/2+c*.72,c);r.poly=rp;r.hemPoly=rh;return r});
+      const r0=rots[0];return{ti,name:p.name||('パーツ'+(ti+1)),n,rots,area:Math.abs(DX.area(poly)),cells:r0.cells,big:Math.max(r0.cw,r0.ch),hem,placed:0}}).filter(Boolean);
+  if(!types.length)return;
+  const W1=GW+1,baseOcc=new Uint8Array(GW*GH);for(let g=0;g<GW*GH;g++)baseOcc[g]=fr[g]?0:1;
+  const mk=(dirs)=>{const o=[];for(const band of[0,20])for(const key of[t=>t.cells,t=>t.big])for(const dir of dirs)o.push({key,dir,band:Math.round(band*2/c)});return o};const anc=LY.anchor?[LY.anchor[0]/c,LY.anchor[1]/c]:null;const STRATS=anc?[{key:t=>t.cells,anchor:true,band:0}]:mk(['top','left']),ALL=anc?[]:mk(['top','left','bottom','right']);
+  function attempt(N,st,extra){const occ=baseOcc.slice(),pre=new Int32Array(W1*GH),nx=new Map();
+    const rowPre=y=>{let s=0;const o=y*W1;pre[o]=0;for(let x=0;x<GW;x++){s+=occ[y*GW+x];pre[o+x+1]=s}};for(let y=0;y<GH;y++)rowPre(y);
+    const fits=(r,ox,oy)=>{for(let j=0;j<r.ch;j++){const runs=r.rows[j];if(!runs.length)continue;const o=(oy+j)*W1;for(const[s2,e]of runs)if(pre[o+ox+e+1]-pre[o+ox+s2]>0)return false}return true};
+    const find=r=>{const maxY=GH-r.ch,maxX=GW-r.cw;if(maxY<0||maxX<0)return null;const tot=(maxY+1)*(maxX+1);
+      const D=st.dir;for(let pos=nx.get(r)||0;pos<tot;pos++){let ox,oy;if(D==='left'||D==='right'){const a=Math.floor(pos/(maxY+1));ox=D==='left'?a:maxX-a;oy=pos%(maxY+1)}else{const a=Math.floor(pos/(maxX+1));oy=D==='top'?a:maxY-a;ox=pos%(maxX+1)}if(fits(r,ox,oy)){nx.set(r,pos);return[ox,oy]}}nx.set(r,tot);return null};
+    const list=[];for(const t of types)for(let i=0;i<t.n*N;i++)list.push(t);list.sort((a,b)=>st.key(b)-st.key(a));
+    const ext=[];if(extra)for(const t of types)for(let i=0;i<t.n;i++)ext.push(t);ext.sort((a,b)=>st.key(b)-st.key(a));
+    const placed=[];
+    for(const[grp,partial]of[[list,false],[ext,true]])for(const t of grp){let best=null;
+      const near=r=>{const maxX=GW-r.cw,maxY=GH-r.ch;if(maxX<0||maxY<0)return null;const tx=Math.round(anc[0]-r.cw/2),ty=Math.round(anc[1]-r.ch/2),K=Math.max(GW,GH);let bf=null,bd=Infinity;
+        const tryP=(dx,dy)=>{const x=tx+dx,y=ty+dy;if(x<0||y<0||x>maxX||y>maxY)return;const d=dx*dx+dy*dy;if(d>=bd)return;if(fits(r,x,y)){bd=d;bf=[x,y]}};
+        for(let k=0;k<=K;k++){if(bf&&k*k>bd)break;if(!k){tryP(0,0);continue}for(let d=-k;d<=k;d++){tryP(d,-k);tryP(d,k)}for(let d=-k+1;d<k;d++){tryP(-k,d);tryP(k,d)}}return bf?{f:bf,d:bd}:null};
+      if(st.anchor){let bq=null;for(const r of t.rots){const q=near(r);if(q&&(!bq||q.d<bq.d))bq={...q,r}}if(bq)best={r:bq.r,f:bq.f}}
+      const cand=[];if(!st.anchor)for(const r of t.rots){const f=find(r);if(!f)continue;cand.push({r,f,sc:st.dir==='left'?[f[0]+r.cw,f[1]]:st.dir==='right'?[-f[0],f[1]]:st.dir==='bottom'?[-f[1],f[0]]:[f[1]+r.ch,f[0]]})}
+      if(cand.length){let m=Infinity;for(const q of cand)m=Math.min(m,q.sc[0]);
+        for(const q of cand){if(q.sc[0]>m+st.band)continue;if(st.band){const rg=q.r.ring,[ox,oy]=q.f;let hit=0;for(let i=0;i<rg.length;i+=2){const x=ox+rg[i],y=oy+rg[i+1];if(x<0||y<0||x>=GW||y>=GH||occ[y*GW+x])hit++}q.ct=hit*2/rg.length}
+          if(!best||(st.band?(q.ct>best.ct+1e-9||(Math.abs(q.ct-best.ct)<1e-9&&q.sc[0]<best.sc[0])):(q.sc[0]<best.sc[0]||(q.sc[0]===best.sc[0]&&q.sc[1]<best.sc[1]))))best=q}}
+      if(!best){if(!partial)return null;continue}
+      const{r,f:[ox,oy]}=best;for(let j=0;j<r.ch;j++){for(const[a2,b2]of r.rows[j])for(let x=a2;x<=b2;x++)occ[(oy+j)*GW+ox+x]=1;rowPre(oy+j)}
+      placed.push({t,r,ox,oy,partial})}
+    return placed}
+  const t0=Date.now(),cap=mode==='one'?1:200;let bestN=0,bestSt=null,bestP=null;
+  for(const st of STRATS){let N=bestN+1;while(N<=cap&&Date.now()-t0<8000){const P2=attempt(N,st,false);if(!P2)break;bestN=N;bestSt=st;bestP=P2;N++}if(mode==='one'&&bestN)break}
+  const R3=Math.round(25/c)*3,leftover=pl=>{const n=GW*GH,occ=baseOcc.slice();for(const o of pl){const r=o.r;for(let j=0;j<r.ch;j++)for(const[a2,b2]of r.rows[j])for(let x=a2;x<=b2;x++)occ[(o.oy+j)*GW+o.ox+x]=1}
+    const d=new Int32Array(n);for(let g=0;g<n;g++)d[g]=occ[g]?0:1e9;
+    for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const g=y*GW+x;if(!d[g])continue;let v=d[g];v=Math.min(v,(x>0?d[g-1]:0)+3,(y>0?d[g-GW]:0)+3,(x>0&&y>0?d[g-GW-1]:0)+4,(x<GW-1&&y>0?d[g-GW+1]:0)+4);d[g]=v}
+    for(let y=GH-1;y>=0;y--)for(let x=GW-1;x>=0;x--){const g=y*GW+x;if(!d[g])continue;let v=d[g];v=Math.min(v,(x<GW-1?d[g+1]:0)+3,(y<GH-1?d[g+GW]:0)+3,(x<GW-1&&y<GH-1?d[g+GW+1]:0)+4,(x>0&&y<GH-1?d[g+GW-1]:0)+4);d[g]=v}
+    let cnt=0;for(let g=0;g<n;g++)if(d[g]>=R3)cnt++;return cnt};
+  let placed=bestN?bestP:[];
+  if(bestN){let bs=leftover(placed);for(const st of ALL){if(Date.now()-t0>12000)break;const P2=attempt(bestN,st,false);if(!P2)continue;const sc2=leftover(P2);if(sc2>bs){bs=sc2;placed=P2}}}
+  for(const t of types)t.placed=placed.filter(o=>o.t===t).length;const sets=bestN;
+  let hc=0;for(let i=0;i<LY.hide.length;i++)if(LY.hide[i]&&!LY.used[i])hc++;
+  LY.res={placed,types,sets,mode};
+  $('#lySets').textContent=mode==='one'?(sets?'OK':'×'):sets;$('#lyUnit').textContent=mode==='one'?(sets?'1セット並びました':'1セット並びません'):'セット取れます';
+  const pieceArea=placed.filter(o=>!o.partial).reduce((s2,o)=>s2+o.r.cells*c*c,0);
+  $('#lySub').textContent=`使える革 ${fmt(hc*c*c/1e4,1)} DS・並べたパーツ ${fmt(pieceArea/1e4,1)} DS（間隔・ヘリ返し込み）・使用率 ${fmt(hc?pieceArea/(hc*c*c)*100:0,0)}%`;
+  $('#lyT').hidden=false;$('#lyB').innerHTML=types.map(t=>`<tr><td><span class="chip" style="background:${lyCol(t.ti)};color:#24170f;border-color:transparent">${esc(t.ti+1)}</span> ${esc(t.name)}</td><td class="n">${esc(t.n)}</td><td class="n">${esc(placed.filter(o=>o.t===t&&!o.partial).length)}${(()=>{const q=placed.filter(o=>o.t===t&&o.partial).length;return q?`<span class="note">＋余り${q}</span>`:''})()}</td></tr>`).join('');
+  $('#lyCut').disabled=!placed.some(o=>!o.partial);lyDraw()}
+const LYC=['#f0c02f','#7cc4a6','#f29c7a','#8fb3ff','#d9a3e6','#c7d36f','#ffb3c1','#9fd8e8'];const lyCol=i=>LYC[i%LYC.length];
+let lySc=1;
+function lyDraw(){const sh=LY.shape;if(!sh||!LY.img)return;const sc=Math.max(1,Math.min(3,1400/Math.max(sh.GW,sh.GH)));lySc=sc;lyc.width=Math.round(sh.GW*sc);lyc.height=Math.round(sh.GH*sc);
+  lyx.imageSmoothingEnabled=true;lyx.clearRect(0,0,lyc.width,lyc.height);lyx.drawImage(LY.img,0,0,lyc.width,lyc.height);
+  const ovc=document.createElement('canvas');ovc.width=sh.GW;ovc.height=sh.GH;const og=ovc.getContext('2d'),id=og.createImageData(sh.GW,sh.GH);
+  for(let i=0;i<LY.hide.length;i++){const o=i*4;if(LY.hide[i]&&LY.used[i]){id.data[o]=36;id.data[o+1]=23;id.data[o+2]=15;id.data[o+3]=175}else if(!LY.hide[i]){id.data[o]=232;id.data[o+1]=228;id.data[o+2]=222;id.data[o+3]=150}}
+  og.putImageData(id,0,0);lyx.imageSmoothingEnabled=false;lyx.drawImage(ovc,0,0,lyc.width,lyc.height);lyx.imageSmoothingEnabled=true;
+  const k=sc/sh.c,P2=a=>a.map(([x,y])=>[x*k,y*k]),path=(pts,close=true)=>{lyx.beginPath();pts.forEach((p,i)=>i?lyx.lineTo(p[0],p[1]):lyx.moveTo(p[0],p[1]));if(close)lyx.closePath()};
+  for(const d of sh.defects||[]){path(P2(d));lyx.fillStyle='rgba(214,40,40,.35)';lyx.fill();lyx.strokeStyle='#d62828';lyx.lineWidth=2;lyx.stroke()}
+  for(const d of sh.keeps||[]){path(P2(d));lyx.fillStyle='rgba(40,110,214,.25)';lyx.fill();lyx.strokeStyle='#286ed6';lyx.lineWidth=2;lyx.setLineDash([8,4]);lyx.stroke();lyx.setLineDash([])}
+  if(LY.sel&&LY.shape[LY.sel.key]&&LY.shape[LY.sel.key][LY.sel.i]){path(P2(LY.shape[LY.sel.key][LY.sel.i]));lyx.lineWidth=5;lyx.strokeStyle='#f0c02f';lyx.stroke();lyx.lineWidth=2;lyx.strokeStyle='#24170f';lyx.stroke()}
+  if(LY.anchor){const[ax,ay]=P2([LY.anchor])[0];lyx.beginPath();lyx.arc(ax,ay,14,0,7);lyx.fillStyle='rgba(40,110,214,.35)';lyx.fill();lyx.lineWidth=3;lyx.strokeStyle='#286ed6';lyx.stroke();lyx.beginPath();lyx.moveTo(ax-22,ay);lyx.lineTo(ax+22,ay);lyx.moveTo(ax,ay-22);lyx.lineTo(ax,ay+22);lyx.lineWidth=2;lyx.stroke()}
+  if(LY.draft&&LY.draft.length){path(P2(LY.draft),LY.draft.length>2);lyx.strokeStyle=LY.kind==='keep'?'#286ed6':'#d62828';lyx.lineWidth=2;lyx.setLineDash([6,4]);lyx.stroke();lyx.setLineDash([]);for(const p of P2(LY.draft)){lyx.beginPath();lyx.arc(p[0],p[1],5,0,7);lyx.fillStyle='#fff';lyx.fill();lyx.strokeStyle='#d62828';lyx.stroke()}}
+  const R=LY.res;if(!R)return;const fs=Math.max(12,Math.min(28,lyc.width/40));
+  for(const o of R.placed){const r=o.r;if(!r.hemPoly)continue;const hp=r.hemPoly.map(([x,y])=>[(o.ox*sh.c+(x-r.x0))*k,(o.oy*sh.c+(y-r.y0))*k]);path(hp);lyx.globalAlpha=o.partial?.15:.32;lyx.fillStyle=lyCol(o.t.ti);lyx.fill();lyx.globalAlpha=1;lyx.strokeStyle='rgba(36,23,15,.55)';lyx.lineWidth=1;lyx.setLineDash([4,3]);lyx.stroke();lyx.setLineDash([])}
+  for(const o of R.placed){const r=o.r,pts=r.poly.map(([x,y])=>[(o.ox*sh.c+(x-r.x0))*k,(o.oy*sh.c+(y-r.y0))*k]);
+    path(pts);lyx.globalAlpha=o.partial?.35:.6;lyx.fillStyle=lyCol(o.t.ti);lyx.fill();lyx.globalAlpha=1;lyx.lineWidth=Math.max(1.5,sc*.8);lyx.strokeStyle='#24170f';lyx.setLineDash(o.partial?[6,4]:[]);lyx.stroke();lyx.setLineDash([]);
+    const b=DX.bb(pts);
+    lyx.font=`700 ${fs}px "Zen Kaku Gothic New",sans-serif`;lyx.textAlign='center';lyx.textBaseline='middle';lyx.lineWidth=4;lyx.strokeStyle='#fff';lyx.strokeText(String(o.t.ti+1),(b.x0+b.x1)/2,(b.y0+b.y1)/2);lyx.fillStyle='#24170f';lyx.fillText(String(o.t.ti+1),(b.x0+b.x1)/2,(b.y0+b.y1)/2)}}
+$('#lyRun').onclick=()=>{$('#lyMsg').textContent='計算中…';$('#lyRun').disabled=true;setTimeout(()=>{try{lyRun();$('#lyMsg').textContent=''}catch(e){$('#lyMsg').textContent='計算できませんでした'}$('#lyRun').disabled=false},30)};
+// 傷をなぞる
+const lyMm=e=>{const r=lyc.getBoundingClientRect(),sh=LY.shape;return[(e.clientX-r.left)/r.width*sh.GW*sh.c,(e.clientY-r.top)/r.height*sh.GH*sh.c]};
+const LYHINT='赤＝傷、青＝残す範囲（どちらも避けて並べます）、黒っぽい部分＝裁断済み、青い丸＝寄せる場所。';
+function lyDefUI(on,kind){document.querySelectorAll('.lyN').forEach(b=>b.hidden=on);$('#lyAncClr').hidden=on||!LY.anchor;const pick=kind==='anc'||kind==='erase';$('#lyDefOk').hidden=!on||pick;$('#lyDefUndo').hidden=!on||pick;$('#lyDefCancel').hidden=!on;$('#lyEraseOk').hidden=!on||kind!=='erase';$('#lyEraseOk').disabled=true;if(!on)LY.sel=null;
+  $('#lyDefOk').textContent=kind==='keep'?'この範囲を残す':'この傷を登録';
+  $('#lyHint').textContent=!on?LYHINT:kind==='erase'?'消したい傷（赤）か残す範囲（青）をクリック（タップ）して選び、「選んだものを消す」を押してください。':kind==='anc'?'パーツを集めたい場所をクリック（タップ）してください。':kind==='keep'?'残しておきたい範囲のまわりを、順番にタップして囲んでください（3点以上）。':'傷や穴のまわりを囲むように、順番にタップしてください（3点以上）。';lyc.style.cursor=on?'crosshair':''}
+lyDefUI(false);
+$('#lyDef').onclick=()=>{if(!LY.shape)return;LY.draft=[];LY.kind='def';lyDefUI(true,'def');lyDraw()};
+$('#lyKeep').onclick=()=>{if(!LY.shape)return;LY.draft=[];LY.kind='keep';lyDefUI(true,'keep');lyDraw()};
+$('#lyAnc').onclick=()=>{if(!LY.shape)return;LY.draft=null;LY.kind='anc';lyDefUI(true,'anc')};
+$('#lyAncClr').onclick=()=>{LY.anchor=null;LY.res=null;lyDefUI(false);lyCheck()};
+$('#lyErase').onclick=()=>{const sh=LY.shape;if(!sh)return;if(!(sh.defects||[]).length&&!(sh.keeps||[]).length){$('#lyHint').textContent='消せる傷や残す範囲がありません。';return}LY.draft=null;LY.kind='erase';LY.sel=null;lyDefUI(true,'erase');lyDraw()};
+$('#lyEraseOk').onclick=async()=>{const sh=LY.shape,q=LY.sel;if(!sh||!q)return;sh[q.key]=(sh[q.key]||[]).filter((_,i)=>i!==q.i);LY.sel=null;LY.kind=null;lyDefUI(false);await lyPersist()};
+lyc.addEventListener('pointerdown',e=>{if(!LY.shape)return;if(LY.kind==='erase'){e.preventDefault();const pt=lyMm(e),sh=LY.shape;let hit=null,bd=Infinity;
+    for(const key of['defects','keeps'])(sh[key]||[]).forEach((poly,i)=>{if(poly.length<3)return;const d=DX.pip(pt,poly)?0:DX.minD(pt,[poly.concat([poly[0]])]);if(d<bd){bd=d;hit={key,i}}});
+    LY.sel=hit&&bd<=12?hit:null;$('#lyEraseOk').disabled=!LY.sel;$('#lyEraseOk').textContent=LY.sel?(LY.sel.key==='keeps'?'この残す範囲を消す':'この傷を消す'):'選んだものを消す';lyDraw();return}
+  if(LY.kind==='anc'){e.preventDefault();LY.anchor=lyMm(e);LY.kind=null;LY.res=null;lyDefUI(false);lyCheck();return}
+  if(!LY.draft)return;e.preventDefault();LY.draft.push(lyMm(e).map(v=>Math.round(v*10)/10));lyDraw()});
+$('#lyDefUndo').onclick=()=>{if(LY.draft){LY.draft.pop();lyDraw()}};
+$('#lyDefCancel').onclick=()=>{LY.draft=null;LY.kind=null;lyDefUI(false);lyDraw()};
+async function lyPersist(){const sh=LY.shape;await saveShape(LY.id,sh);LY.defM=defMask(sh);LY.used=usedMask(sh);LY.res=null;lyCheck()}
+$('#lyDefOk').onclick=async()=>{if(!LY.draft||LY.draft.length<3)return;const k=LY.kind==='keep'?'keeps':'defects';LY.shape[k]=(LY.shape[k]||[]).concat([LY.draft]);LY.draft=null;LY.kind=null;lyDefUI(false);await lyPersist()};
+// 裁断の確定・取り消し
+async function lyUpdateDs(){const sh=LY.shape,L=leathers.find(l=>l.id===LY.id);if(!L)return;let r=0;for(let i=0;i<LY.hide.length;i++)if(LY.hide[i]&&!LY.used[i])r++;
+  await saveLeather({...L,ds:Math.round(r*sh.c*sh.c/1e3)/10,used:new Date().toISOString().slice(0,10)})}
+let cutArm=0;$('#lyCut').onclick=async e=>{const R=LY.res,sh=LY.shape;if(!R||!sh)return;const ok=R.placed.filter(o=>!o.partial);if(!ok.length)return;
+  if(!cutArm){cutArm=1;e.target.textContent=`${ok.length}パーツを裁断済みにする？もう一度押して確定`;setTimeout(()=>{cutArm=0;e.target.textContent='並べた分で裁断を確定'},4000);return}
+  cutArm=0;e.target.textContent='並べた分で裁断を確定';const m=new Uint8Array(sh.GW*sh.GH);for(const o of ok){const r=o.r;for(let j=0;j<r.ch;j++)for(const[a,b]of r.rows[j])for(let x=a;x<=b;x++){const gx=o.ox+x,gy=o.oy+j;if(gx<sh.GW&&gy<sh.GH)m[gy*sh.GW+gx]=1}}
+  const label=R.mode==='one'?'1セット':`${R.sets}セット`;const names=[...new Set(ok.map(o=>o.t.name))].slice(0,3).join('・');
+  sh.cuts=(sh.cuts||[]).concat([{date:new Date().toLocaleDateString('ja-JP'),label:`${label}（${ok.length}パーツ：${names}${ok.length>3?'など':''}）`,rle:rle(m)}]);
+  await saveShape(LY.id,sh);LY.used=usedMask(sh);LY.res=null;await lyUpdateDs();$('#lySets').textContent='—';$('#lySub').textContent='裁断を確定しました。在庫の残りDSも更新しました。';$('#lyT').hidden=true;lyCheck()};
+let undoArm=0;$('#lyUndo').onclick=async e=>{const sh=LY.shape;if(!sh||!(sh.cuts||[]).length)return;if(!undoArm){undoArm=1;e.target.textContent='もう一度押して取り消す';setTimeout(()=>{undoArm=0;e.target.textContent='最後の裁断を取り消す'},3000);return}
+  undoArm=0;e.target.textContent='最後の裁断を取り消す';sh.cuts=sh.cuts.slice(0,-1);await saveShape(LY.id,sh);LY.used=usedMask(sh);LY.res=null;await lyUpdateDs();lyCheck()};
+
+/* ---------- 型紙セット ---------- */
+let patterns=[],patCur='';
+const baseName=()=>{const ns=parts.map(p=>String(p.name||'').replace(/\s*\d+$/,'').trim()).filter(Boolean);return ns.length&&ns.every(n=>n===ns[0])?ns[0]:''};
+const reName=(n,old,nn)=>{n=String(n||'');return old&&n.startsWith(old)?nn+n.slice(old.length):n};
+function renderPatSel(){const tot=parts.reduce((a,p)=>a+(Math.round(+p.n)||0),0);if(!patterns.some(p=>p.id===patCur))patCur='';
+  const opts=`<option value="">今のパーツ表（${parts.length}種類・${tot}枚）</option>`+patterns.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}（${esc((p.parts||[]).length)}種類）</option>`).join('');
+  for(const X of['ly','cp']){$('#'+X+'Pat').innerHTML=opts;$('#'+X+'Pat').value=patCur;$('#'+X+'PatDel').disabled=!patCur}
+  $('#lyParts').textContent=parts.length?parts.map((p,i)=>`${i+1}. ${p.name||'パーツ'} ${fmt(p.w,0)}×${fmt(p.h,0)}mm ×${p.n}`).join(' ／ '):'パーツ表が空です。DXFを読み込むか「パーツ計算」で入力してください。'}
+function patInfo(t){$('#lyPatInfo').textContent=t;$('#cpPatInfo').textContent=t}
+function setPatName(n){$('#lyPatName').value=n;$('#cpPatName').value=n}
+async function putPattern(o){if(db){try{await db.collection('patterns').doc(o.id).set(o);return true}catch(err){patInfo('保存できませんでした（'+(err&&err.code||'エラー')+'）');return false}}
+  patterns=patterns.filter(p=>p.id!==o.id).concat([o]);ls.set('lt_patterns',patterns);return true}
+function bindPat(X){
+  $('#'+X+'Pat').addEventListener('change',()=>{patCur=$('#'+X+'Pat').value;const P2=patterns.find(p=>p.id===patCur);
+    if(P2){parts=stMigrate(JSON.parse(JSON.stringify(P2.parts||[]))).map(p=>({...p,id:p.id||uid()}));ASM=Object.assign({items:[],st:[],use:true},JSON.parse(JSON.stringify(P2.asm||{})));asmSave();sel=0;$('#sampleNote').hidden=true;renderParts();calc();setPatName(P2.name);patInfo(`「${P2.name}」に切り替えました。`);LY.res=null}
+    else setPatName(baseName());renderPatSel();if(location.hash==='#layout')lyCheck()});
+  $('#'+X+'PatName').addEventListener('input',e=>{const v=e.target.value;$('#'+(X==='ly'?'cp':'ly')+'PatName').value=v});
+  $('#'+X+'PatSave').onclick=async()=>{const name=$('#'+X+'PatName').value.trim()||baseName()||'型紙';if(!parts.length)return;
+    const ex=patterns.find(p=>p.id===patCur)||patterns.find(p=>p.name===name),o={id:ex?ex.id:uid(),name,parts:JSON.parse(JSON.stringify(parts)),asm:JSON.parse(JSON.stringify(ASM)),at:new Date().toISOString().slice(0,10)};
+    if(await putPattern(o)){patCur=o.id;patInfo(`「${name}」を${ex?'上書き':''}保存しました。`);renderPatSel()}};
+  $('#'+X+'PatRen').onclick=async()=>{const nn=$('#'+X+'PatName').value.trim();if(!nn){patInfo('新しい名前を入れてください。');return}
+    const P2=patterns.find(p=>p.id===patCur),old=P2?P2.name:baseName();if(old===nn){patInfo('名前が同じです。');return}
+    parts=parts.map(pt=>({...pt,name:reName(pt.name,old,nn)}));renderParts();calc();
+    if(P2){const o={...P2,name:nn,parts:(P2.parts||[]).map(pt=>({...pt,name:reName(pt.name,old,nn)}))};if(await putPattern(o))patInfo(`型紙の名前を「${old}」から「${nn}」に変えました。`)}
+    else patInfo(`パーツ名を「${nn}」に変えました。保存するには「今の型紙を保存」を押してください。`);
+    setPatName(nn);renderPatSel();if(location.hash==='#layout')lyCheck()};
+  let arm=0;$('#'+X+'PatDel').onclick=async e=>{const P2=patterns.find(p=>p.id===patCur);if(!P2)return;if(!arm){arm=1;e.target.textContent='もう一度押して削除';setTimeout(()=>{arm=0;e.target.textContent='選んだ型紙を削除'},3000);return}
+    arm=0;e.target.textContent='選んだ型紙を削除';if(db){try{await db.collection('patterns').doc(P2.id).delete()}catch(err){}}else{patterns=patterns.filter(p=>p.id!==P2.id);ls.set('lt_patterns',patterns)}
+    patCur='';patInfo(`「${P2.name}」を削除しました（パーツ表はそのままです）。`);renderPatSel()}}
+bindPat('ly');bindPat('cp');
+
+/* ---------- 組み立て ---------- */
+const asv=$('#asv');let AV=null,aSel=null,aStSel=-1,aDraft=null,aDrag=null,aFE=null;
+function asmSave(){ls.set('lt_asm',ASM)}
+function clipHalf(poly,ax,f,less){const out=[],n=poly.length,ins=q=>less?q[ax]<=f+1e-9:q[ax]>=f-1e-9;for(let i=0;i<n;i++){const P=poly[i],Q=poly[(i+1)%n],pi=ins(P),qi=ins(Q);if(pi)out.push(P);if(pi!==qi){const t=(f-P[ax])/(Q[ax]-P[ax]);out.push([P[0]+t*(Q[0]-P[0]),P[1]+t*(Q[1]-P[1])])}}return out}
+const foldsOf=it=>it?(it.folds||(it.fold?[it.fold]:[])):[];
+function asmLocal(p,it){let poly;if(p.shape&&p.shape.cut&&p.shape.cut.length>2)poly=p.shape.cut;else poly=rrPoly(+p.w||0,+p.h||0,+p.r||0);const b=DX.bb(poly),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
+  const hp=p.shape?hemOf(p.shape):null,C=a=>a.map(([x,y])=>[x-cx,y-cy]);let layers=[{poly:C(poly),hem:hp?C(hp):null,back:false}];const flines=[];
+  for(const fd of foldsOf(it)){const ax=fd.axis==='h'?1:0,lo=ax?b.y0-cy:b.x0-cx,hi=ax?b.y1-cy:b.x1-cx,f=Math.max(lo+1,Math.min(hi-1,lo+(+fd.pos>0?+fd.pos:(hi-lo)/2))),keepLess=fd.side!=='b';
+    const dT=S.foldTh!==false?partTh(p)*1.5:0,refl=a=>a.map(q=>{const r=q.slice();r[ax]=2*f-r[ax]+(keepLess?dT:-dT);return r}),nl=[];
+    for(const l of layers){const A=clipHalf(l.poly,ax,f,keepLess),B=refl(clipHalf(l.poly,ax,f,!keepLess)),hA=l.hem?clipHalf(l.hem,ax,f,keepLess):null,hB=l.hem?refl(clipHalf(l.hem,ax,f,!keepLess)):null;
+      if(A.length>2)nl.push({poly:A,hem:hA&&hA.length>2?hA:null,back:l.back});if(B.length>2)nl.push({poly:B,hem:hB&&hB.length>2?hB:null,back:true})}
+    if(nl.length)layers=nl;const all=[];for(const l of layers)all.push(...l.poly);const cb=DX.bb(all);flines.push(ax?[[cb.x0,f],[cb.x1,f]]:[[f,cb.y0],[f,cb.y1]])}
+  return{layers,folds:flines}}
+function asmXf(it,[x,y]){if(it.flip)x=-x;const a=(it.rot||0)*Math.PI/180,ca=Math.round(Math.cos(a)),sa=Math.round(Math.sin(a));return[it.x+x*ca-y*sa,it.y+x*sa+y*ca]}
+function asmInv(it,[X,Y]){const x=X-it.x,y=Y-it.y,a=(it.rot||0)*Math.PI/180,ca=Math.round(Math.cos(a)),sa=Math.round(Math.sin(a));let lx=x*ca+y*sa;const ly=-x*sa+y*ca;if(it.flip)lx=-lx;return[lx,ly]}
+function asmItems(){const ids=new Set(parts.map(p=>p.id));ASM.items=ASM.items.filter(it=>ids.has(it.pid));return ASM.items.map((it,idx)=>{const p=parts.find(q=>q.id===it.pid),L=asmLocal(p,it),X=a=>a?a.map(q=>asmXf(it,q)):null;
+  const layers=L.layers.map(l=>({world:X(l.poly),hem:X(l.hem),back:l.back}));let main=layers[0];for(const l of layers)if(Math.abs(DX.area(l.world))>Math.abs(DX.area(main.world)))main=l;
+  const all=[];for(const l of layers)all.push(...(l.hem||l.world));return{it,p,ti:parts.indexOf(p),layers,world:main.world,hem:main.hem,all,folds:L.folds.map(X)}})}
+function asmTotals(){if(!ASM.st||!ASM.st.length)return null;const pitch=+S.pitch||4,W=asmItems();let len=0,holes=0,tl=0,tmax=0;const per=[];
+  for(const s2 of ASM.st){const pts=s2.closed?s2.pts.concat([s2.pts[0]]):s2.pts,L=DX.len(pts);len+=L;holes+=s2.closed?Math.round(L/pitch):Math.floor(L/pitch)+1;
+    let sum=0,cnt=0,lay=0;for(const q of DX.sample(pts,5)){let t=0,n=0;for(const w of W){const th=partTh(w.p);for(const l of w.layers)if(DX.pip(q,l.world)){t+=th;n++}}if(t>0){sum+=t;lay+=n;cnt++}}
+    const T=cnt?sum/cnt:defTh(),NL=cnt?lay/cnt:1;tl+=L*coefFor(T);tmax=Math.max(tmax,T);per.push({T,NL})}
+  return{len,holes,lines:ASM.st.length,tl,tmax,per}}
+function asmFit(W){const all=[];for(const w of W){all.push(...w.all)}for(const s2 of ASM.st)all.push(...s2.pts);let b=all.length?DX.bb(all):{x0:-150,y0:-100,x1:150,y1:100};const m=30;let w=b.x1-b.x0+2*m,h=b.y1-b.y0+2*m;w=Math.max(w,300);h=Math.max(h,220);const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;AV=[cx-w/2,cy-h/2,w,h]}
+function asmRender(fit){const W=asmItems();if(fit||!AV)asmFit(W);
+  $('#asmPal').innerHTML=parts.length?parts.map((p,i)=>{const used=ASM.items.filter(it=>it.pid===p.id).length;return`<button data-ap="${i}"><span class="chip" style="background:${lyCol(i)};color:#24170f;border-color:transparent">${i+1}</span> ${esc(p.name||'パーツ')} <span class="note" style="margin:0">${used}/${esc(p.n)}</span></button>`}).join(''):'<span class="note">パーツ表が空です。「パーツ計算」で型紙を入れてください。</span>';
+  const P=a=>a.map(([x,y],j)=>(j?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join(''),sw=AV[2]/400;
+  let g=`<rect x="${AV[0]}" y="${AV[1]}" width="${AV[2]}" height="${AV[3]}" fill="none"/>`;
+  W.forEach((w,ii)=>{const on=aSel===ii;g+=`<g data-ii="${ii}" style="cursor:move">`;
+    for(const l of w.layers){g+=`${l.hem?`<path d="${P(l.hem)}Z" fill="${lyCol(w.ti)}" fill-opacity="${l.back?.12:.25}" stroke="#a86c33" stroke-width="${sw}" stroke-dasharray="${sw*4} ${sw*3}"/>`:''}<path d="${P(l.world)}Z" fill="${lyCol(w.ti)}" fill-opacity="${l.back?.35:.55}" stroke="${on?'#d62828':'#24170f'}" stroke-width="${on?sw*3:sw*1.5}"${l.back?` stroke-dasharray="${sw*6} ${sw*3}"`:''}/>`}
+    for(const fl of w.folds)g+=`<path d="${P(fl)}" stroke="#286ed6" stroke-width="${sw*2}" stroke-dasharray="${sw*10} ${sw*3} ${sw*2} ${sw*3}" pointer-events="none"/>`;
+    const b=DX.bb(w.all);g+=`<text x="${(b.x0+b.x1)/2}" y="${(b.y0+b.y1)/2}" font-size="${sw*14}" text-anchor="middle" dominant-baseline="middle" fill="#24170f" paint-order="stroke" stroke="#fff" stroke-width="${sw*3}" pointer-events="none">${w.ti+1}${w.it.flip?'（裏）':''}${w.folds.length?`（折${w.folds.length>1?'×'+w.folds.length:''}）`:''}</text></g>`});
+  const dimH=(x0,x1,y,txt)=>{const t=sw*5;return`<g pointer-events="none" stroke="#24170f" stroke-width="${sw}"><line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/><line x1="${x0}" y1="${y-t}" x2="${x0}" y2="${y+t}"/><line x1="${x1}" y1="${y-t}" x2="${x1}" y2="${y+t}"/></g><text x="${(x0+x1)/2}" y="${y+sw*14}" font-size="${sw*12}" text-anchor="middle" fill="#24170f" paint-order="stroke" stroke="#fff" stroke-width="${sw*3}" pointer-events="none">${txt}</text>`};
+  const dimV=(y0,y1,x,txt)=>{const t=sw*5;return`<g pointer-events="none" stroke="#24170f" stroke-width="${sw}"><line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}"/><line x1="${x-t}" y1="${y0}" x2="${x+t}" y2="${y0}"/><line x1="${x-t}" y1="${y1}" x2="${x+t}" y2="${y1}"/></g><text x="${x+sw*8}" y="${(y0+y1)/2}" font-size="${sw*12}" dominant-baseline="middle" fill="#24170f" paint-order="stroke" stroke="#fff" stroke-width="${sw*3}" pointer-events="none">${txt}</text>`};
+  if(aSel!=null&&W[aSel]){const w=W[aSel],pts=[];for(const l of w.layers)pts.push(...l.world);const b=DX.bb(pts),off=sw*22;g+=dimH(b.x0,b.x1,b.y1+off,fmt(b.x1-b.x0,1)+' mm')+dimV(b.y0,b.y1,b.x1+off,fmt(b.y1-b.y0,1)+' mm');
+    if(aFE&&aFE.ii===aSel&&aFE.pos!=null){const it=w.it,base=asmLocal(w.p,null).layers[0].poly,lb=DX.bb(base),ax=aFE.ax==='h'?1:0,lo=ax?lb.y0:lb.x0,f=lo+aFE.pos,ends=ax?[[lb.x0-5,f],[lb.x1+5,f]]:[[f,lb.y0-5],[f,lb.y1+5]],we=ends.map(q=>asmXf(it,q)),eg=ax?[[lb.x0,lo],[lb.x0,f]]:[[lo,lb.y0],[f,lb.y0]],wg=eg.map(q=>asmXf(it,q));
+      g+=`<path d="M${we[0][0]} ${we[0][1]}L${we[1][0]} ${we[1][1]}" stroke="#286ed6" stroke-width="${sw*3}" stroke-dasharray="${sw*10} ${sw*3} ${sw*2} ${sw*3}" pointer-events="none"/><path d="M${wg[0][0]} ${wg[0][1]}L${wg[1][0]} ${wg[1][1]}" stroke="#286ed6" stroke-width="${sw*5}" stroke-opacity=".5" pointer-events="none"/>`;
+      const mx=(we[0][0]+we[1][0])/2,my=(we[0][1]+we[1][1])/2;g+=`<text x="${mx+sw*6}" y="${my-sw*6}" font-size="${sw*14}" fill="#286ed6" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="${sw*4}" pointer-events="none">${ax?'上端':'左端'}から ${fmt(aFE.pos,1)} mm</text>`}}
+  ASM.st.forEach((s2,si)=>{const pts=s2.closed?s2.pts.concat([s2.pts[0]]):s2.pts;g+=`<path data-si="${si}" d="${P(pts)}" fill="none" stroke="transparent" stroke-width="${sw*12}" style="cursor:pointer"/><path d="${P(pts)}" fill="none" stroke="${aStSel===si?'#d62828':'#e0a800'}" stroke-width="${sw*2.5}" stroke-dasharray="${sw*6} ${sw*4}" pointer-events="none"/>`});
+  if(aDraft&&aDraft.length){g+=`<path d="${P(aDraft)}" fill="none" stroke="#286ed6" stroke-width="${sw*2.5}" stroke-dasharray="${sw*5} ${sw*3}" pointer-events="none"/>`+aDraft.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${sw*4}" fill="#fff" stroke="#286ed6" stroke-width="${sw*1.5}" pointer-events="none"/>`).join('')}
+  asv.setAttribute('viewBox',AV.join(' '));asv.innerHTML=g;
+  const sel=aSel!=null&&W[aSel];document.querySelectorAll('#asmSel button').forEach(b=>b.disabled=!sel);if(!sel)$('#aFoldRow').hidden=true;$('#aStDel').disabled=aStSel<0;
+  $('#asmHint').textContent=aFE?'パーツの上でマウス（指）を動かすと青い折り線が動きます。折りたい位置でクリック（タップ）すると、その位置で折ります。':aDraft?'縫う場所を順番にクリック（タップ）してください。パーツの縫い代の線に吸着します。開いた線は「完了」、一周する線は「閉じて完了」。':sel?`${sel.ti+1}番を選択中${foldsOf(sel.it).length?`（${foldsOf(sel.it).length}回折り）`:''}。「外周に縫い線」で縫い代${fmt(S.mar,1)}mmの位置に一周の縫い線を引きます。`:'パーツをクリックで選択、ドラッグで移動。縫い線はクリックで選択できます。';
+  const r=asmTotals(),coef=+S.coef||4,ex=+S.extra||0;
+  if(r){const th=r.tl/10+r.lines*2*ex;$('#aThread').textContent=fmt(th/100,2)+' m';$('#aSub').textContent=S.tmode==='auto'?`${fmt(th,0)} cm（厚みから自動計算・余り${ex}cm×2×${r.lines}本）。縫い線ごとの重なり：${r.per.map((q,i)=>`${i+1}本目 約${fmt(q.NL,1)}枚・${fmt(q.T,1)}mm`).join('、')}`:`${fmt(th,0)} cm（縫う長さ×${coef}倍＋余り${ex}cm×2×${r.lines}本）`;$('#aLen').textContent=fmt(r.len/10,1)+' cm';$('#aHoles').textContent=fmt(r.holes,0)+' 穴';$('#aLines').textContent=r.lines+' 本'}
+  else{$('#aThread').textContent='—';$('#aSub').textContent='縫い線を引くと、ここに糸の長さが出ます。';$('#aLen').textContent=$('#aHoles').textContent=$('#aLines').textContent='—'}
+  $('#aUse').checked=ASM.use!==false}
+const svgPt=e=>{const m=asv.getScreenCTM();if(!m)return[0,0];const pt=asv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(m.inverse());return[q.x,q.y]};
+$('#asmPal').addEventListener('click',e=>{const b=e.target.closest('[data-ap]');if(!b)return;const p=parts[+b.dataset.ap];if(!p)return;const n=ASM.items.length;ASM.items.push({id:uid(),pid:p.id,x:AV?AV[0]+AV[2]/2+n*6:0,y:AV?AV[1]+AV[3]/2+n*6:0,rot:0,flip:false});aSel=ASM.items.length-1;asmSave();asmRender(false);calc()});
+function asmSnap(W,ii,dx,dy){const me=DX.bb(W[ii].all.map(([x,y])=>[x+dx,y+dy])),t=AV[2]/120;let bx=null,by=null;
+  for(let j=0;j<W.length;j++){if(j===ii)continue;const o=DX.bb(W[j].all);for(const a of[me.x0,me.x1,(me.x0+me.x1)/2])for(const c of[o.x0,o.x1,(o.x0+o.x1)/2]){const d=c-a;if(Math.abs(d)<t&&(bx==null||Math.abs(d)<Math.abs(bx)))bx=d}
+    for(const a of[me.y0,me.y1,(me.y0+me.y1)/2])for(const c of[o.y0,o.y1,(o.y0+o.y1)/2]){const d=c-a;if(Math.abs(d)<t&&(by==null||Math.abs(d)<Math.abs(by)))by=d}}
+  return[dx+(bx||0),dy+(by||0)]}
+function asmInsets(){const o=[];for(const w of asmItems())for(const l of w.layers){const q=offsetPoly(l.world,-(+S.mar||0));o.push(q.concat([q[0]]))}return o}
+let aIns=null;
+function aFEupd(pt){const it=ASM.items[aFE.ii];if(!it)return;const p=parts.find(q=>q.id===it.pid),lb=DX.bb(asmLocal(p,null).layers[0].poly),ax=aFE.ax==='h'?1:0,lo=ax?lb.y0:lb.x0,hi=ax?lb.y1:lb.x1,v=asmInv(it,pt)[ax];aFE.pos=Math.round(Math.max(1,Math.min(hi-lo-1,v-lo))*2)/2}
+asv.addEventListener('pointerdown',e=>{const pt=svgPt(e);
+  if(aFE){e.preventDefault();aFE.down=true;aFEupd(pt);try{asv.setPointerCapture(e.pointerId)}catch(_){}asmRender(false);return}
+  if(aDraft){e.preventDefault();let q=pt,bd=AV[2]/60;for(const a of aIns||[])for(let i=1;i<a.length;i++){const A=a[i-1],B=a[i],dx=B[0]-A[0],dy=B[1]-A[1],l=dx*dx+dy*dy;let t=l?((pt[0]-A[0])*dx+(pt[1]-A[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));const P2=[A[0]+t*dx,A[1]+t*dy],d=Math.hypot(P2[0]-pt[0],P2[1]-pt[1]);if(d<bd){bd=d;q=P2}
+      for(const V of[A,B]){const dv=Math.hypot(V[0]-pt[0],V[1]-pt[1]);if(dv<AV[2]/80&&dv<bd+AV[2]/200){bd=dv;q=V.slice()}}}
+    aDraft.push([Math.round(q[0]*10)/10,Math.round(q[1]*10)/10]);asmRender(false);return}
+  const si=e.target.closest('[data-si]');if(si){aStSel=+si.getAttribute('data-si');aSel=null;asmRender(false);return}
+  const gi=e.target.closest('[data-ii]');if(gi){const ii=+gi.getAttribute('data-ii');aSel=ii;aStSel=-1;const it=ASM.items[ii];aDrag={ii,sx:pt[0],sy:pt[1],ox:it.x,oy:it.y,W:asmItems()};try{asv.setPointerCapture(e.pointerId)}catch(_){}asmRender(false);return}
+  aSel=null;aStSel=-1;asmRender(false)});
+asv.addEventListener('pointermove',e=>{if(aFE){aFEupd(svgPt(e));asmRender(false);return}if(!aDrag)return;const pt=svgPt(e),it=ASM.items[aDrag.ii],W=aDrag.W;
+  const[dx,dy]=asmSnap(W,aDrag.ii,pt[0]-aDrag.sx,pt[1]-aDrag.sy);it.x=Math.round((aDrag.ox+dx)*10)/10;it.y=Math.round((aDrag.oy+dy)*10)/10;asmRender(false)});
+const aEnd=()=>{if(aFE&&aFE.down){const it=ASM.items[aFE.ii];if(it){addFold(it,{axis:aFE.ax,pos:aFE.pos,side:aFE.side});$('#aFPos').value=aFE.pos}aFE=null;asv.style.cursor='';asmSave();asmRender(false);calc();aFoldUI();return}if(!aDrag)return;aDrag=null;asmSave()};asv.addEventListener('pointerup',aEnd);asv.addEventListener('pointercancel',aEnd);
+const aMod=f=>{const it=ASM.items[aSel];if(!it)return;f(it);asmSave();asmRender(false);calc()};
+$('#aRot').onclick=()=>aMod(it=>{it.rot=((it.rot||0)+90)%360});
+$('#aFlip').onclick=()=>aMod(it=>{it.flip=!it.flip});
+$('#aUp').onclick=()=>{if(aSel==null||aSel>=ASM.items.length-1)return;const a=ASM.items;[a[aSel],a[aSel+1]]=[a[aSel+1],a[aSel]];aSel++;asmSave();asmRender(false)};
+$('#aDown').onclick=()=>{if(aSel==null||aSel<=0)return;const a=ASM.items;[a[aSel],a[aSel-1]]=[a[aSel-1],a[aSel]];aSel--;asmSave();asmRender(false)};
+$('#aDel').onclick=()=>{if(aSel==null)return;ASM.items.splice(aSel,1);aSel=null;asmSave();asmRender(false);calc()};
+const fName=(ax,side)=>ax==='h'?(side==='b'?'上側を折る':'下側を折る'):(side==='b'?'左側を折る':'右側を折る');
+function aFoldUI(){const it=ASM.items[aSel],ax=$('#aFAx').value;document.querySelectorAll('[data-fold],[data-pick]').forEach(b=>b.textContent=fName(ax,b.dataset.fold||b.dataset.pick));
+  const fs=it?foldsOf(it):[];$('#aFList').textContent=fs.length?fs.map((f,i)=>`${i+1}回目：${f.axis==='h'?'横':'縦'}の線・${f.axis==='h'?'上端':'左端'}から${f.pos?fmt(f.pos,1)+'mm':'半分'}・${fName(f.axis,f.side)}`).join(' ／ '):'まだ折っていません。';$('#aFUndo').disabled=$('#aFOff').disabled=!fs.length}
+const addFold=(it,f)=>{it.folds=foldsOf(it).concat([f]);delete it.fold};
+$('#aFold').onclick=()=>{if(!ASM.items[aSel])return;$('#aFoldRow').hidden=false;aFoldUI()};
+$('#aFAx').addEventListener('change',aFoldUI);
+$('#aFTh').checked=S.foldTh!==false;$('#aFTh').addEventListener('change',e=>{S.foldTh=e.target.checked;ls.set('lt_set',S);asmRender(false);calc()});
+$('#aFoldRow').addEventListener('click',e=>{const b=e.target.closest('[data-fold],[data-pick]');if(!b)return;const it=ASM.items[aSel];if(!it)return;
+  if(b.dataset.fold){aMod(x=>addFold(x,{axis:$('#aFAx').value,pos:+$('#aFPos').value||0,side:b.dataset.fold}));aFoldUI()}
+  else{aFE={ii:aSel,ax:$('#aFAx').value,side:b.dataset.pick,pos:null,down:false};aDraft=null;asv.style.cursor='crosshair';asmRender(false)}});
+$('#aFUndo').onclick=()=>{aMod(it=>{it.folds=foldsOf(it).slice(0,-1);delete it.fold});aFoldUI()};
+$('#aFOff').onclick=()=>{aMod(it=>{delete it.folds;delete it.fold});aFoldUI()};
+$('#aFClose').onclick=()=>{$('#aFoldRow').hidden=true;if(aFE){aFE=null;asv.style.cursor='';asmRender(false)}};
+$('#aEdge').onclick=()=>{const W=asmItems(),w=W[aSel];if(!w)return;const q=offsetPoly(w.world,-(+S.mar||0)).map(([x,y])=>[Math.round(x*10)/10,Math.round(y*10)/10]);ASM.st.push({pts:q,closed:true});aStSel=ASM.st.length-1;asmSave();asmRender(false);calc()};
+function aDrawUI(on){$('#aDraw').hidden=on;$('#aDone').hidden=$('#aClose').hidden=$('#aUndoPt').hidden=$('#aCancel').hidden=!on;asv.style.cursor=on?'crosshair':''}
+$('#aDraw').onclick=()=>{aDraft=[];aSel=null;aStSel=-1;aIns=asmInsets();aDrawUI(true);asmRender(false)};
+const aFinish=closed=>{if(aDraft&&aDraft.length>=2)ASM.st.push({pts:aDraft,closed:closed&&aDraft.length>2});aDraft=null;aDrawUI(false);asmSave();asmRender(false);calc()};
+$('#aDone').onclick=()=>aFinish(false);$('#aClose').onclick=()=>aFinish(true);
+$('#aUndoPt').onclick=()=>{if(aDraft){aDraft.pop();asmRender(false)}};
+$('#aCancel').onclick=()=>{aDraft=null;aDrawUI(false);asmRender(false)};
+$('#aStDel').onclick=()=>{if(aStSel<0)return;ASM.st.splice(aStSel,1);aStSel=-1;asmSave();asmRender(false);calc()};
+$('#aFit').onclick=()=>asmRender(true);
+let aClrArm=0;$('#aClear').onclick=e=>{if(!aClrArm){aClrArm=1;e.target.textContent='もう一度押して全部消す';setTimeout(()=>{aClrArm=0;e.target.textContent='組み立てを全部消す'},3000);return}aClrArm=0;e.target.textContent='組み立てを全部消す';ASM.items=[];ASM.st=[];aSel=null;aStSel=-1;asmSave();asmRender(true);calc()};
+$('#aUse').addEventListener('change',e=>{ASM.use=e.target.checked;asmSave();calc()});
+
+function route(){const h=location.hash,v=h==='#stock'?'Stock':h==='#photo'?'Photo':h==='#layout'?'Layout':h==='#asm'?'Asm':'Calc';for(const k of['Calc','Asm','Photo','Layout','Stock']){$('#v'+k).hidden=k!==v;$('#t'+k).toggleAttribute('aria-current',k===v)}if(v==='Calc')draw();if(v==='Photo')phDraw();if(v==='Layout')lyCheck();if(v==='Asm')asmRender(true)}
+addEventListener('hashchange',route);
+
+/* ---------- 起動 ---------- */
+if(!isSample)$('#sampleNote').hidden=true;
+renderParts();route();useLocal();setPatName(baseName());
+const C=window.claude;
+function drawIcon(){const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
+  g.fillStyle='#3b2317';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();
+  const gr=g.createLinearGradient(40,40,216,216);gr.addColorStop(0,'#d79a5c');gr.addColorStop(1,'#b06f35');
+  g.fillStyle=gr;g.beginPath();g.roundRect(40,56,176,144,26);g.fill();
+  g.strokeStyle='#f0c02f';g.lineWidth=8;g.lineCap='round';g.setLineDash([14,12]);g.beginPath();g.roundRect(60,76,136,104,12);g.stroke();
+  return cv.toDataURL('image/png')}
+if(C&&C.use){C.use('desktop').then(async d=>{if(!d)return;
+  if(d.app&&d.app.dock){d.app.dock.setIcon(drawIcon()).catch(()=>{});return}
+  try{if(await d.install.state()==='available'){const b=$('#inst');b.hidden=false;b.onclick=async()=>{try{const r=await d.install.request();if(r==='installed')b.hidden=true}catch(e){}}}}catch(e){}
+}).catch(()=>{})}
+if(C&&C.use){C.use('db').then(d=>{if(!d)return;db=d;$('#saveNote').textContent='在庫を読み込んでいます…';
+  const t=setTimeout(()=>{$('#saveNote').textContent='在庫データにまだ接続できません。表示が古い可能性があります。'},10000);
+  d.collection('patterns').onSnapshot(snap=>{patterns=snap.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ja'));renderPatSel()},()=>{});
+  d.collection('leathers').onSnapshot(snap=>{leathers=snap.docs.map(x=>({...x.data(),id:x.id}));if(!snap.metadata.fromCache){clearTimeout(t);$('#saveNote').textContent='在庫はクラウドに保存され、スマホとパソコンで同じ内容が見られます。'}renderStock()},err=>{clearTimeout(t);if(err&&['not_granted','capability_disabled','capability_removed','revoked'].includes(err.code))useLocal();else showErr(err)});
+}).catch(()=>{})}
+
+/* ---------- バックアップ ---------- */
+function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const ymd=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())};
+function bkInfo(){const t=ls.get('lt_lastbk',null);$('#bkNote').dataset.base=$('#bkNote').dataset.base||$('#bkNote').textContent;$('#bkNote').textContent=$('#bkNote').dataset.base+(t?' 前回の保存：'+new Date(t).toLocaleDateString('ja-JP'):' まだ一度も保存していません。')}
+$('#bkSave').onclick=()=>{const data={};for(const [k,v] of KV.m)if(k!=='lt_lastbk')data[k]=v;
+  dl('leather-tool_backup_'+ymd()+'.json',new Blob([JSON.stringify({app:'leather-tool',v:1,date:new Date().toISOString(),data})],{type:'application/json'}));ls.set('lt_lastbk',Date.now());bkInfo()};
+let bkArm=null;
+$('#bkLoad').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(err){$('#bkNote').textContent='このファイルは読み込めませんでした。';return}
+  if(!o||o.app!=='leather-tool'||!o.data){$('#bkNote').textContent='「革の計算と在庫」のバックアップではないようです。';return}
+  const n=(o.data.lt_leathers||[]).length,pn=(o.data.lt_patterns||[]).length;
+  if(!confirm(`${new Date(o.date).toLocaleString('ja-JP')} のバックアップ（革 ${n}件・型紙 ${pn}件）に置き換えます。今この端末にあるデータは消えます。よろしいですか？`))return;
+  await KV.clear();for(const [k,v] of Object.entries(o.data))await KV.put(k,v);await KV.put('lt_lastbk',Date.parse(o.date)||Date.now());location.reload()};
+$('#bkCsv').onclick=()=>{const H=['名前','種類','厚みmm','色','残りDS','単価円/DS','金額円','仕入先','購入日','メモ'],q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const rows=leathers.map(l=>[l.name,l.kind,l.th,l.color,l.ds,l.price,(+l.ds||0)*(+l.price||0)||'',l.from,l.date,l.memo].map(q).join(','));
+  dl('leather-stock_'+ymd()+'.csv',new Blob(['﻿'+[H.join(',')].concat(rows).join('\r\n')],{type:'text/csv'}))};
+bkInfo();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+<script>
+/* 端末内の保存（IndexedDB）。起動前に全部読み込んでから本体を動かす */
+window.KV=(()=>{let dbp=null;const m=new Map();
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('leather-tool',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=async(mode,f)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('kv',mode),s=t.objectStore('kv');const out=f(s);t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error)})};
+  return{m,
+    async load(){try{await tx('readonly',s=>{const c=s.openCursor();c.onsuccess=()=>{const x=c.result;if(x){m.set(x.key,x.value);x.continue()}};return null})}catch(e){}
+      if(!m.size){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('lt_')){try{const v=JSON.parse(localStorage.getItem(k));m.set(k,v);tx('readwrite',s=>s.put(v,k)).catch(()=>{})}catch(e){}}}}catch(e){}}},
+    put(k,v){m.set(k,v);return tx('readwrite',s=>s.put(v,k)).catch(()=>{const n=document.getElementById('saveNote');if(n)n.textContent='保存できませんでした。端末の空き容量を確認してください。'})},
+    del(k){m.delete(k);return tx('readwrite',s=>s.delete(k)).catch(()=>{})},
+    clear(){m.clear();return tx('readwrite',s=>s.clear()).catch(()=>{})}}})();
+KV.load().then(()=>{const s=document.createElement('script');s.textContent=document.getElementById('app').textContent;document.body.appendChild(s)});
+</script>
+</body>
+</html>
