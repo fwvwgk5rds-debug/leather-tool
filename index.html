@@ -95,8 +95,11 @@ label input,label select{margin-top:3px;color:var(--ink)}
 .chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
 .low{color:var(--warn);font-weight:700}
 .stage{position:relative;background:var(--soft);border-radius:12px;padding:8px;display:flex;justify-content:center}
+#trc{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;touch-action:none;cursor:crosshair;border-radius:6px}
+.trwrap{position:relative;background:var(--soft);border:1px solid var(--line);border-radius:12px;height:min(68vh,640px);overflow:hidden;touch-action:none}.trwrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#trList table{font-size:14px}#trList td,#trList th{padding:5px 4px}
 #ph{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;touch-action:none;cursor:crosshair;border-radius:6px}
-#loupe{position:absolute;top:16px;left:16px;width:128px;height:128px;border-radius:50%;border:3px solid #f0c02f;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;background:#000}
+#loupe,#trLoupe{position:absolute;top:16px;left:16px;width:128px;height:128px;border-radius:50%;border:3px solid #f0c02f;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;background:#000}
 .drop{border:2px dashed var(--line);border-radius:16px;padding:clamp(24px,5vw,48px);text-align:center}
 .drop.over{border-color:var(--tan2);background:var(--soft)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-weight:500;font-size:16px;cursor:pointer}
@@ -119,7 +122,7 @@ button:disabled{opacity:.45;cursor:default}
 <h1>革の計算と在庫</h1>
 <p>型紙パーツから必要な革の量・コバの長さ・糸の長さを出して、手持ちの革を管理します。</p>
 <button id="inst" hidden style="margin:0 0 16px;background:#f0c02f;color:#24170f;border-color:#f0c02f">デスクトップアプリとしてインストール</button>
-<nav class="tabs"><a href="#calc" id="tCalc">パーツ計算</a><a href="#asm" id="tAsm">組み立て</a><a href="#photo" id="tPhoto">写真で測る</a><a href="#layout" id="tLayout">配置</a><a href="#stock" id="tStock">革の在庫</a></nav>
+<nav class="tabs"><a href="#calc" id="tCalc">パーツ計算</a><a href="#trace" id="tTrace">型紙取り込み</a><a href="#asm" id="tAsm">組み立て</a><a href="#photo" id="tPhoto">写真で測る</a><a href="#layout" id="tLayout">配置</a><a href="#stock" id="tStock">革の在庫</a></nav>
 </div></header>
 
 <main class="band"><div class="wrap">
@@ -157,7 +160,7 @@ button:disabled{opacity:.45;cursor:default}
 <label>縫い代 mm<select id="sMarSel"></select><input type="number" id="sMar" min="0" step="0.5" hidden placeholder="縫い代を入力"></label>
 <label>菱目ピッチ mm<select id="sPitchSel"></select><input type="number" id="sPitch" min="1" step="0.01" hidden placeholder="ピッチを入力"></label>
 <label>革の厚み mm<select id="sThSel"></select><input type="number" id="sTh" min="0" step="0.1" hidden placeholder="厚みを入力"></label>
-<label>縫い線<select id="sStsrc"><option value="auto">縫い代から自動（全周）</option><option value="dxf">DXFの縫い線を使う</option></select></label>
+<label>縫い線<select id="sStsrc"><option value="auto">縫い代から自動（全周）</option><option value="dxf">型紙の縫い線を使う（DXF・写真取り込み）</option></select></label>
 <label>糸の計算<select id="sTmode"><option value="coef">倍率で計算</option><option value="auto">厚みから自動計算</option></select></label>
 <label>糸の倍率<input type="number" id="sCoef" min="1" step="0.1"></label>
 <label>糸の余り（片側）cm<input type="number" id="sExtra" min="0" step="1"></label>
@@ -184,6 +187,75 @@ button:disabled{opacity:.45;cursor:default}
 <div class="row pvnav"><button id="pvPrev" aria-label="前のパーツ">◀ 前へ</button><span id="pvIdx"></span><button id="pvNext" aria-label="次のパーツ">次へ ▶</button></div>
 <div class="fig" id="fig"><svg id="pv" role="img" aria-label="選んだパーツの図"></svg></div>
 <p class="note" id="pvNote"></p>
+</aside>
+</div>
+</section>
+
+<section id="vTrace" hidden>
+<div class="grid">
+<div>
+<div id="trEmpty" class="drop">
+<h2>型紙の写真を取り込む</h2>
+<p>雑誌や本の型紙の横に、基準になるもの（10cm角の紙、または定規）を置いて撮った写真を選んでください。実寸に直して、なぞって型紙にします。</p>
+<label class="btn pri" for="trFile">写真を選ぶ・撮る</label>
+<br><ul class="tips"><li>基準の紙・定規は型紙と同じ面に平らに置く（ページから浮かせない）</li><li>ページの綴じ側のふくらみは手で押さえて平らに</li><li>できるだけ真上から、型紙全体と基準を画面に入れる</li><li>スキャナーで取り込んだ画像も使えます（定規を一緒にスキャン）</li></ul>
+</div>
+<div id="trCal" hidden><div class="stage"><canvas id="trc" aria-label="型紙の写真"></canvas><canvas id="trLoupe" width="128" height="128" hidden></canvas></div></div>
+<div id="trEd" hidden>
+<div class="row seg" id="trTools" style="margin:0 0 10px"><button data-tt="auto" class="on">自動で輪郭</button><button data-tt="pt">点でなぞる</button><button data-tt="sel">選ぶ・直す</button><button data-tt="meas">長さを測る</button></div>
+<div class="trwrap" id="trWrap"><canvas id="trv" aria-label="実寸に直した型紙"></canvas></div>
+<div class="row"><button id="trZin" aria-label="拡大">＋</button><button id="trZout" aria-label="縮小">－</button><button id="trFit">写真全体を表示</button><label class="chk"><input type="checkbox" id="trDim"> 下絵を薄くする</label></div>
+<div class="row" id="trDrawBtns" hidden><button class="pri" id="trClose">閉じて完了</button><button id="trOpen">開いた線で完了</button><button id="trUndoPt">点を1つ戻す</button><button id="trCancel">やめる</button></div>
+<p class="note" id="trHint"></p>
+</div>
+<input type="file" id="trFile" accept="image/*" hidden>
+</div>
+<aside class="card">
+<p class="step" id="trStep">写真を選んでください</p>
+<div class="note" id="trSub"></div>
+<div id="trCalSet">
+<div class="set" style="margin-top:14px">
+<label>基準<select id="trRef"><option value="100x100">1DS（10×10cmの紙）</option><option value="210x297">A4の紙</option><option value="100x148">はがき</option><option value="c">紙のサイズを指定</option><option value="ruler">定規</option></select></label>
+<label id="trCw" hidden>紙の幅 mm<input type="number" id="trW" value="100" min="1"></label>
+<label id="trCh" hidden>紙の高さ mm<input type="number" id="trH" value="100" min="1"></label>
+<label class="trRu" hidden>傾き補正<select id="trPersp"><option value="on">する（ページの四隅を使う）</option><option value="off">しない（真上・スキャン）</option></select></label>
+<label class="trRu" hidden>定規で測る長さ mm<input type="number" id="trRl1" value="100" min="1" step="any"></label>
+<label class="chk trRu" hidden style="grid-column:1/-1"><input type="checkbox" id="trL"> 縦方向にも定規を置いた（L字の曲尺・2本目の定規）</label>
+<label class="trRu trL2" hidden>縦の定規で測る長さ mm<input type="number" id="trRl2" value="100" min="1" step="any"></label>
+</div>
+<div class="row"><button class="pri" id="trGo" disabled>実寸に直す</button><button id="trRedo">点をやり直す</button><label class="btn" for="trFile">別の写真</label></div>
+<p class="note" id="trWarn"></p>
+<p class="note">点は押したまま動かすと拡大鏡で細かく合わせられます。定規は、離れた2つの目盛り（例：0と100）の線の中心に合わせてください。2点の間が長いほど正確になります。傾き補正は、ページ（または四角い紙）の四隅で斜めからの歪みを直します。定規1本だけのときは縦横の比率を写真から推定するので、L字の曲尺か2本目の定規を縦に置くとより正確です。</p>
+</div>
+<div id="trEdSet" hidden>
+<div class="set" style="margin-top:14px">
+<label>線の拾いやすさ <span id="trSensV">18</span><input type="range" id="trSens" min="4" max="45" value="18"></label>
+<label>線の切れ目を埋める<select id="trGap"><option value="0">しない</option><option value="0.3" selected>0.3mm</option><option value="0.6">0.6mm</option><option value="1">1mm</option><option value="1.5">1.5mm</option></select></label>
+<label class="chk"><input type="checkbox" id="trStAuto" checked> 縫い線（点線）も探す</label>
+<label class="chk"><input type="checkbox" id="trSnap" checked> 線に吸い付ける</label>
+<label>これから描く線<select id="trRole"><option value="cut">裁断線</option><option value="stitch">縫い線</option></select></label>
+<label>次に打つ点<select id="trPtType"><option value="c">角（直線でつなぐ）</option><option value="s">曲線（なめらかにつなぐ）</option></select></label>
+</div>
+<div id="trSelBox" class="set" hidden style="margin-top:10px">
+<p class="note" id="trSelInfo" style="grid-column:1/-1;margin:0"></p>
+<label>役割<select id="trSelRole"><option value="cut">裁断線</option><option value="stitch">縫い線</option><option value="ignore">使わない</option></select></label>
+<label>パーツ名<input id="trSelName" placeholder="空欄なら自動"></label>
+<label>枚数<input type="number" id="trSelN" min="1" step="1" value="1"></label>
+<div class="row" style="grid-column:1/-1;margin:0"><button id="trPtDel" disabled>選んだ点を消す</button><button id="trPtTog" disabled>点の角／曲線を切り替え</button><button id="trShDel" class="danger">この線を消す</button></div>
+</div>
+<h2 style="margin-top:18px;font-size:17px">取り込んだ線</h2>
+<div id="trList"></div>
+<div class="set" style="margin-top:12px">
+<label>型紙の名前<input id="trName" placeholder="例：名刺入れ"></label>
+<label>拡大率 %<input type="number" id="trScale" value="100" min="1" step="any"></label>
+<p class="note" style="grid-column:1/-1;margin:0">雑誌に「200%に拡大して使用」などと書いてあるときは、その数字を入れてください。</p>
+</div>
+<div class="row"><button class="pri" id="trRep" disabled>パーツ表を置き換える</button><button id="trApp" disabled>パーツ表に追加</button></div>
+<div class="row"><button id="trDxf" disabled>DXFで保存</button><button id="trSvg" disabled>SVGで保存（実寸印刷用）</button></div>
+<div class="row"><button id="trBack">基準の合わせ直し</button><label class="btn" for="trFile">別の写真</label></div>
+<p class="note" id="trMsg"></p>
+<p class="note">DXFはレザークラフトCADなど他のソフトで開けます（裁断線はCUT、縫い線はSTITCHのレイヤー）。SVGは実寸なので、印刷するときは「実際のサイズ（100%）」を選んでください。50mmの確認用の線も入っています。</p>
+</div>
 </aside>
 </div>
 </section>
@@ -327,7 +399,7 @@ button:disabled{opacity:.45;cursor:default}
 <p class="note" id="bkNote">在庫・型紙・革の写真と形・設定をまとめて1つのファイルに保存します。ときどき保存しておくと安心です（スマホのブラウザは、長く使わないとデータを消すことがあります）。</p>
 </section>
 </div></main>
-<footer style="max-width:1100px;margin:0 auto;padding:18px 20px 40px;font-size:12px;color:#7a6a5e;line-height:1.7">革の計算と在庫 v2026.12.10 ・ 無料で使えます。計算結果は目安です。裁断の前に型紙と革を必ず確認してください。この道具を使ったことで生じた損害について、作者は責任を負いません。</footer>
+<footer style="max-width:1100px;margin:0 auto;padding:18px 20px 40px;font-size:12px;color:#7a6a5e;line-height:1.7">革の計算と在庫 v2026.12.13 ・ 無料で使えます。計算結果は目安です。裁断の前に型紙と革を必ず確認してください。この道具を使ったことで生じた損害について、作者は責任を負いません。</footer>
 
 <script type="text/plain" id="app">
 {
@@ -555,7 +627,7 @@ ${(()=>{const hp=hemOf(S);return hp?`<path d="${P(hp)}Z" fill="#c4874a" fill-opa
 ${(p.st==='0'?[]:stPaths(p,+S_mar()||0)).map(a=>`<path d="${P(a)}" fill="none" stroke="#f0c02f" stroke-width="2" stroke-dasharray="${Math.max(2,(+S_pitch()||4)*ss*.62)} ${Math.max(1.5,(+S_pitch()||4)*ss*.38)}"/>`).join('')}
 <text x="${ox+sw*ss/2}" y="${oy+sh*ss+22}" text-anchor="middle" font-size="13" fill="currentColor">${esc(fmt(c.w,1))} × ${esc(fmt(c.h,1))} mm${S.hem?'（ヘリ返し込み）':''}</text>`;
     svg.style.color=getComputedStyle(document.body).color;
-    $('#pvNote').textContent=`${p.name||'名称なし'}：コバ ${fmt(c.koba/(c.n||1),0)} mm／枚・縫う長さ ${fmt(c.stOne,0)} mm／枚（DXFから読み込んだ形）`;return}
+    $('#pvNote').textContent=`${p.name||'名称なし'}：コバ ${fmt(c.koba/(c.n||1),0)} mm／枚・縫う長さ ${fmt(c.stOne,0)} mm／枚（読み込んだ型紙の形）`;return}
   svg.innerHTML=`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d79a5c"/><stop offset="1" stop-color="#b06f35"/></linearGradient></defs>
 <rect x="${x+4}" y="${y+6}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity=".12"/>
 <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="url(#g)" stroke="#6e3f1c" stroke-width="2.5"/>
@@ -1047,8 +1119,265 @@ $('#aFit').onclick=()=>asmRender(true);
 let aClrArm=0;$('#aClear').onclick=e=>{if(!aClrArm){aClrArm=1;e.target.textContent='もう一度押して全部消す';setTimeout(()=>{aClrArm=0;e.target.textContent='組み立てを全部消す'},3000);return}aClrArm=0;e.target.textContent='組み立てを全部消す';ASM.items=[];ASM.st=[];aSel=null;aStSel=-1;asmSave();asmRender(true);calc()};
 $('#aUse').addEventListener('change',e=>{ASM.use=e.target.checked;asmSave();calc()});
 
-function route(){const h=location.hash,v=h==='#stock'?'Stock':h==='#photo'?'Photo':h==='#layout'?'Layout':h==='#asm'?'Asm':'Calc';for(const k of['Calc','Asm','Photo','Layout','Stock']){$('#v'+k).hidden=k!==v;$('#t'+k).toggleAttribute('aria-current',k===v)}if(v==='Calc')draw();if(v==='Photo')phDraw();if(v==='Layout')lyCheck();if(v==='Asm')asmRender(true)}
+function route(){const h=location.hash,v=h==='#stock'?'Stock':h==='#photo'?'Photo':h==='#layout'?'Layout':h==='#asm'?'Asm':h==='#trace'?'Trace':'Calc';for(const k of['Calc','Trace','Asm','Photo','Layout','Stock']){$('#v'+k).hidden=k!==v;$('#t'+k).toggleAttribute('aria-current',k===v)}if(v==='Calc')draw();if(v==='Photo')phDraw();if(v==='Layout')lyCheck();if(v==='Asm')asmRender(true);if(v==='Trace'){if(!$('#trCal').hidden)trCalDraw();if(!$('#trEd').hidden){trSize();trDraw()}}}
 addEventListener('hashchange',route);
+
+/* ---------- 型紙取り込み ---------- */
+const TR={sw:0,sh:0,sdata:null,pts:{c:[],r1:[],r2:[]},drag:null,off:[0,0],R:5,rc:null,rw:0,rh:0,gray:null,cache:{},note:'',
+  shapes:[],cur:null,selId:null,selPt:-1,tool:'auto',meas:[],V:{s:1,ox:0,oy:0},ptrs:new Map(),gest:null};
+const trc=$('#trc'),trx=trc.getContext('2d'),trBase=document.createElement('canvas'),trbx=trBase.getContext('2d',{willReadFrequently:true}),trLp=$('#trLoupe'),trLx=trLp.getContext('2d');
+const trAp=(M,x,y)=>{const w=M[6]*x+M[7]*y+M[8];return[(M[0]*x+M[1]*y+M[2])/w,(M[3]*x+M[4]*y+M[5])/w]};
+const trRuler=()=>$('#trRef').value==='ruler';
+function trRefDims(){const v=$('#trRef').value;if(v==='c')return[+$('#trW').value||100,+$('#trH').value||100];return v.split('x').map(Number)}
+function trSlots(){const r=trRuler(),o=[];if(!r||$('#trPersp').value==='on')o.push(['c',4]);if(r){o.push(['r1',2]);if($('#trL').checked)o.push(['r2',2])}return o}
+function trNext(){for(const[k,n]of trSlots())if(TR.pts[k].length<n)return k;return null}
+function trOrd(P4){const c=P4.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4],[0,0]),s=[...P4].sort((a,b)=>Math.atan2(a[1]-c[1],a[0]-c[0])-Math.atan2(b[1]-c[1],b[0]-c[0]));let k=0;s.forEach((p,i)=>{if(p[0]+p[1]<s[k][0]+s[k][1])k=i});return s.slice(k).concat(s.slice(0,k))}
+function trLoad(f){if(!f||!/^image\//.test(f.type))return;const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const s=Math.min(1,3000/Math.max(im.naturalWidth,im.naturalHeight));TR.sw=Math.max(1,Math.round(im.naturalWidth*s));TR.sh=Math.max(1,Math.round(im.naturalHeight*s));
+    for(const c of[trc,trBase]){c.width=TR.sw;c.height=TR.sh}trbx.drawImage(im,0,0,TR.sw,TR.sh);URL.revokeObjectURL(url);TR.sdata=trbx.getImageData(0,0,TR.sw,TR.sh).data;
+    TR.pts={c:[],r1:[],r2:[]};TR.rc=null;TR.shapes=[];TR.cur=null;TR.selId=null;TR.meas=[];TR.cache={};
+    trShow('cal')};
+  im.onerror=()=>{URL.revokeObjectURL(url);$('#trWarn').textContent='この画像は読み込めませんでした。JPEGかPNGで試してください。'};im.src=url}
+$('#trFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';trLoad(f)});
+{const dz=$('#trEmpty');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');trLoad(e.dataTransfer.files[0])})}
+function trShow(v){$('#trEmpty').hidden=v!=='empty';$('#trCal').hidden=v!=='cal';$('#trCalSet').hidden=v!=='cal';$('#trEd').hidden=v!=='ed';$('#trEdSet').hidden=v!=='ed';
+  if(v==='cal')trCalUI();if(v==='ed'){TR.fitAll=false;$('#trFit').textContent='写真全体を表示';trSize();trFit();trUI()}}
+
+/* 基準合わせ */
+function trAspect(q){const u0=TR.sw/2,v0=TR.sh/2,H=p=>[p[0],p[1],1],cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const m1=H(q[0]),m2=H(q[1]),m3=H(q[3]),m4=H(q[2]),k2=dt(cr(m1,m4),m3)/dt(cr(m2,m4),m3),k3=dt(cr(m1,m4),m2)/dt(cr(m3,m4),m2),
+    n2=m2.map((v,i)=>k2*v-m1[i]),n3=m3.map((v,i)=>k3*v-m1[i]),fb=Math.sqrt((n2[0]**2+n2[1]**2)/(n3[0]**2+n3[1]**2)),D=Math.hypot(TR.sw,TR.sh);
+  if(Math.abs(n2[2])*D/Math.hypot(n2[0],n2[1])<.02&&Math.abs(n3[2])*D/Math.hypot(n3[0],n3[1])<.02)return fb;
+  const f2=-((n2[0]*n3[0]-(n2[0]*n3[2]+n2[2]*n3[0])*u0+n2[2]*n3[2]*u0*u0)+(n2[1]*n3[1]-(n2[1]*n3[2]+n2[2]*n3[1])*v0+n2[2]*n3[2]*v0*v0))/(n2[2]*n3[2]);
+  if(!(f2>0)||Math.sqrt(f2)<.3*D||Math.sqrt(f2)>6*D)return fb;
+  const B=v=>{const x=v[0]-u0*v[2],y=v[1]-v0*v[2];return(x*x+y*y)/f2+v[2]*v[2]},r=Math.sqrt(B(n2)/B(n3));return isFinite(r)&&r>0?r:fb}
+function trMap(){const r=trRuler(),c=TR.pts.c;let q=null;
+  if(!r||$('#trPersp').value==='on'){if(c.length<4)return null;q=trOrd(c);if(!convex(q))return{err:'四隅の位置がおかしいようです。角に合わせ直してください。'}}
+  if(!r){let[W,H]=trRefDims();const d=DX.D,e1=d(q[0],q[1])+d(q[2],q[3]),e2=d(q[1],q[2])+d(q[3],q[0]);if((e1>e2)!==(W>H))[W,H]=[H,W];
+    const dst=[[0,0],[W,0],[W,H],[0,H]],inv=homog(dst,q),fwd=homog(q,dst);if(!inv||!fwd)return null;return{inv,fwd,note:`基準の紙 ${fmt(W,1)}×${fmt(H,1)}mm で補正`}}
+  const r1=TR.pts.r1,r2=TR.pts.r2,L=$('#trL').checked,d1=+$('#trRl1').value||0,d2=+$('#trRl2').value||0;
+  if(r1.length<2||!d1||(L&&(r2.length<2||!d2)))return null;
+  if(q){const U=homog(q,[[0,0],[1,0],[1,1],[0,1]]);if(!U)return null;const uv=p=>trAp(U,p[0],p[1]),a=uv(r1[0]),b=uv(r1[1]),du1=b[0]-a[0],dv1=b[1]-a[1];let A=0,how='';
+    if(L){const c2=uv(r2[0]),e=uv(r2[1]),du2=e[0]-c2[0],dv2=e[1]-c2[1],den=du1*du1/(d1*d1)-du2*du2/(d2*d2),A2=(dv2*dv2/(d2*d2)-dv1*dv1/(d1*d1))/den;if(isFinite(A2)&&A2>0){A=Math.sqrt(A2);how='縦横の比率は2本の定規から決めました'}}
+    if(!A){A=trAspect(q);how=L?'2本の定規の向きが近すぎるため、縦横の比率は写真から推定しました':'縦横の比率は写真から推定しました'}
+    const len=Math.hypot(A*du1,dv1);if(!len)return null;const s=d1/len,dst=[[0,0],[A*s,0],[A*s,s],[0,s]],inv=homog(dst,q),fwd=homog(q,dst);if(!inv||!fwd)return null;
+    return{inv,fwd,note:`定規 ${fmt(d1,1)}mm と四隅で補正（${how}）`}}
+  const l1=DX.D(r1[0],r1[1]);if(!l1)return null;let k=d1/l1,warn='';
+  if(L){const l2=DX.D(r2[0],r2[1]);if(!l2)return null;const k2=d2/l2;if(Math.abs(k-k2)/k>.015)warn=`縦と横で縮尺が${fmt(Math.abs(k-k2)/k*100,1)}%違います。斜めから撮った写真なら「傾き補正」を「する」にしてください。`;k=(k+k2)/2}
+  return{inv:[1/k,0,0,0,1/k,0,0,0,1],fwd:[k,0,0,0,k,0,0,0,1],note:`定規 ${fmt(d1,1)}mm で縮尺を合わせました（傾き補正なし）`,warn}}
+const trK=()=>TR.sw/(trc.getBoundingClientRect().width||TR.sw);
+function trCalDraw(){if(!TR.sdata)return;trx.drawImage(trBase,0,0);const k=trK(),dr=TR.drag,used=trSlots().map(s=>s[0]);
+  if(used.includes('c')){const c=TR.pts.c;if(c.length===4){const q=trOrd(c);trx.lineWidth=2.5*k;trx.strokeStyle='#f0c02f';trx.beginPath();q.forEach((p,i)=>i?trx.lineTo(p[0],p[1]):trx.moveTo(p[0],p[1]));trx.closePath();trx.stroke()}
+    c.forEach((p,i)=>{trx.beginPath();trx.arc(p[0],p[1],9*k,0,7);trx.fillStyle=dr&&dr.k==='c'&&dr.i===i?'#fff':'#f0c02f';trx.fill();trx.lineWidth=2*k;trx.strokeStyle='#3b2317';trx.stroke()})}
+  for(const[key,col,lab]of[['r1','#22b8cf','①'],['r2','#e64980','②']]){if(!used.includes(key))continue;const a=TR.pts[key];
+    if(a.length===2){trx.lineWidth=3*k;trx.strokeStyle=col;trx.beginPath();trx.moveTo(a[0][0],a[0][1]);trx.lineTo(a[1][0],a[1][1]);trx.stroke()}
+    a.forEach((p,i)=>{trx.beginPath();trx.arc(p[0],p[1],8*k,0,7);trx.fillStyle=dr&&dr.k===key&&dr.i===i?'#fff':col;trx.fill();trx.lineWidth=2*k;trx.strokeStyle='#fff';trx.stroke();
+      trx.font=`700 ${Math.round(16*k)}px sans-serif`;trx.fillStyle=col;trx.fillText(lab,p[0]+11*k,p[1]-11*k)})}}
+function trCalUI(){if(!TR.sdata){$('#trStep').textContent='写真を選んでください';return}const r=trRuler(),nx=trNext(),M=nx?null:trMap();
+  document.querySelectorAll('.trRu').forEach(e=>e.hidden=!r);document.querySelectorAll('.trL2').forEach(e=>e.hidden=!r||!$('#trL').checked);$('#trCw').hidden=$('#trCh').hidden=$('#trRef').value!=='c';
+  const lab={c:r?'ページ（または四角い紙）の四隅をタップ':'基準の紙の四隅をタップ',r1:'定規の2つの目盛りをタップ（例：0と100）',r2:'縦の定規の2つの目盛りをタップ'},n=nx?TR.pts[nx].length:0,tot=nx?trSlots().find(s=>s[0]===nx)[1]:0;
+  $('#trStep').textContent=nx?`① ${lab[nx]}（${n}/${tot}）`:M&&!M.err?'② 「実寸に直す」を押してください':'① 点の位置を確認してください';
+  $('#trSub').textContent=nx?'押したまま動かすと拡大鏡で合わせられます':M&&M.note?M.note:'';
+  $('#trGo').disabled=!M||!!M.err;$('#trWarn').textContent=M&&(M.err||M.warn)||'';trCalDraw()}
+const trImg=e=>{const r=trc.getBoundingClientRect();return[Math.max(0,Math.min(TR.sw-1,(e.clientX-r.left)*TR.sw/r.width)),Math.max(0,Math.min(TR.sh-1,(e.clientY-r.top)*TR.sh/r.height))]};
+function trLoupeAt(p){trLp.hidden=false;const S=128,z=Math.max(2,Math.min(5,8/trK())),s=S/z;trLx.imageSmoothingEnabled=false;trLx.fillStyle='#000';trLx.fillRect(0,0,S,S);trLx.drawImage(trBase,p[0]-s/2,p[1]-s/2,s,s,0,0,S,S);
+  trLx.strokeStyle='#f0c02f';trLx.lineWidth=1.5;trLx.beginPath();trLx.moveTo(S/2,0);trLx.lineTo(S/2,S);trLx.moveTo(0,S/2);trLx.lineTo(S,S/2);trLx.stroke();
+  const near=p[0]/TR.sw<.4&&p[1]/TR.sh<.4;trLp.style.left=near?'auto':'16px';trLp.style.right=near?'16px':'auto'}
+trc.addEventListener('pointerdown',e=>{if(!TR.sdata)return;e.preventDefault();const p=trImg(e),R=24*trK();let hit=null;
+  for(const[k]of trSlots()){const i=TR.pts[k].findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<R);if(i>=0){hit={k,i};break}}
+  if(!hit){const k=trNext();if(!k)return;TR.pts[k].push(p);hit={k,i:TR.pts[k].length-1}}
+  const a=TR.pts[hit.k][hit.i];TR.off=[a[0]-p[0],a[1]-p[1]];TR.drag=hit;try{trc.setPointerCapture(e.pointerId)}catch(_){}trLoupeAt(a);trCalDraw()});
+trc.addEventListener('pointermove',e=>{if(!TR.drag)return;const t=trImg(e),p=[Math.max(0,Math.min(TR.sw-1,t[0]+TR.off[0])),Math.max(0,Math.min(TR.sh-1,t[1]+TR.off[1]))];TR.pts[TR.drag.k][TR.drag.i]=p;trLoupeAt(p);trCalDraw()});
+{const end=()=>{if(!TR.drag)return;TR.drag=null;trLp.hidden=true;trCalUI()};trc.addEventListener('pointerup',end);trc.addEventListener('pointercancel',end)}
+['#trRef','#trPersp','#trL'].forEach(id=>$(id).addEventListener('change',()=>trCalUI()));['#trW','#trH','#trRl1','#trRl2'].forEach(id=>$(id).addEventListener('input',()=>trCalUI()));
+$('#trRedo').onclick=()=>{TR.pts={c:[],r1:[],r2:[]};trCalUI()};
+new ResizeObserver(()=>{if(!$('#trCal').hidden)trCalDraw()}).observe(trc);
+
+/* 実寸の下絵を作る */
+$('#trGo').onclick=()=>{const M=trMap();if(!M||M.err)return;$('#trGo').disabled=true;$('#trSub').textContent='実寸に直しています…';setTimeout(()=>{const ok=trRectify(M);$('#trGo').disabled=false;if(ok){TR.note=M.note;trShow('ed')}else $('#trWarn').textContent='実寸に直せませんでした。点の位置を確認してください。'},30)};
+function trRectify(M){const sw=TR.sw,sh=TR.sh,cs=[[0,0],[sw,0],[0,sh],[sw,sh]],ws=cs.map(([x,y])=>M.fwd[6]*x+M.fwd[7]*y+M.fwd[8]);
+  const used=trSlots().flatMap(([k])=>TR.pts[k]),cen=used.length?trAp(M.fwd,used.reduce((a,p)=>a+p[0],0)/used.length,used.reduce((a,p)=>a+p[1],0)/used.length):[0,0];
+  let b;if(ws.every(w=>Math.abs(w)>1e-9&&Math.sign(w)===Math.sign(ws[0]))){b=DX.bb(cs.map(([x,y])=>trAp(M.fwd,x,y)));b={x0:Math.max(b.x0,cen[0]-450),x1:Math.min(b.x1,cen[0]+450),y0:Math.max(b.y0,cen[1]-450),y1:Math.min(b.y1,cen[1]+450)}}
+  else b={x0:cen[0]-350,x1:cen[0]+350,y0:cen[1]-350,y1:cen[1]+350};
+  const Wm=b.x1-b.x0,Hm=b.y1-b.y0;if(!(Wm>10&&Hm>10))return false;
+  const R=Math.min(6,2600/Math.max(Wm,Hm)),rw=Math.max(2,Math.round(Wm*R)),rh=Math.max(2,Math.round(Hm*R)),cv=document.createElement('canvas');cv.width=rw;cv.height=rh;
+  const g=cv.getContext('2d'),img=g.createImageData(rw,rh),d=img.data,src=TR.sdata,gray=new Uint8Array(rw*rh),I=M.inv;
+  for(let y=0;y<rh;y++){const Y=b.y0+(y+.5)/R;for(let x=0;x<rw;x++){const X=b.x0+(x+.5)/R,w=I[6]*X+I[7]*Y+I[8],px=(I[0]*X+I[1]*Y+I[2])/w-.5,py=(I[3]*X+I[4]*Y+I[5])/w-.5,o=(y*rw+x)*4;let r=232,gg=228,bb=222;
+    if(px>=0&&py>=0&&px<sw-1&&py<sh-1){const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,k0=(y0*sw+x0)*4,k1=k0+4,k2=k0+sw*4,k3=k2+4,w0=(1-fx)*(1-fy),w1=fx*(1-fy),w2=(1-fx)*fy,w3=fx*fy;
+      r=src[k0]*w0+src[k1]*w1+src[k2]*w2+src[k3]*w3;gg=src[k0+1]*w0+src[k1+1]*w1+src[k2+1]*w2+src[k3+1]*w3;bb=src[k0+2]*w0+src[k1+2]*w1+src[k2+2]*w2+src[k3+2]*w3}
+    d[o]=r;d[o+1]=gg;d[o+2]=bb;d[o+3]=255;gray[y*rw+x]=.3*r+.59*gg+.11*bb}}
+  g.putImageData(img,0,0);const fb=trPageBox(gray,rw,rh,R,[(cen[0]-b.x0)*R,(cen[1]-b.y0)*R]);Object.assign(TR,{fb,rc:cv,rw,rh,R,gray,cache:{},shapes:[],cur:null,selId:null,selPt:-1,meas:[]});return true}
+
+function trPageBox(gray,w,h,R,c){const k=Math.max(1,Math.round(4*R)),W=Math.ceil(w/k),H=Math.ceil(h/k),a=new Float32Array(W*H);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){let s=0,n=0;for(let y=j*k;y<Math.min(h,j*k+k);y+=2)for(let x=i*k;x<Math.min(w,i*k+k);x+=2){s+=gray[y*w+x];n++}a[j*W+i]=n?s/n:0}
+  const ci=Math.max(0,Math.min(W-1,Math.floor(c[0]/k))),cj=Math.max(0,Math.min(H-1,Math.floor(c[1]/k))),nb=[];for(let j=cj-8;j<=cj+8;j++)for(let i=ci-8;i<=ci+8;i++)if(i>=0&&j>=0&&i<W&&j<H)nb.push(a[j*W+i]);nb.sort((x,y)=>x-y);
+  const lv=nb[Math.floor(nb.length/2)]*.72,m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=a[i]>=lv?1:0;m[cj*W+ci]=1;const r=flood(m,cj*W+ci,W,H);let x0=W,y0=H,x1=-1,y1=-1;
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(r[j*W+i]){if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j}if(x1<0)return null;
+  return{x0:Math.max(0,x0*k/R-5),y0:Math.max(0,y0*k/R-5),x1:Math.min(w/R,(x1+1)*k/R+5),y1:Math.min(h/R,(y1+1)*k/R+5)}}
+/* 線の検出 */
+function trDil(m,w,h,r){if(r<=0)return m;const t=new Uint8Array(w*h),o=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){const row=y*w;let c=0;for(let x=0;x<r&&x<w;x++)c+=m[row+x];for(let x=0;x<w;x++){if(x+r<w)c+=m[row+x+r];if(x-r-1>=0)c-=m[row+x-r-1];t[row+x]=c?1:0}}
+  for(let x=0;x<w;x++){let c=0;for(let y=0;y<r&&y<h;y++)c+=t[y*w+x];for(let y=0;y<h;y++){if(y+r<h)c+=t[(y+r)*w+x];if(y-r-1>=0)c-=t[(y-r-1)*w+x];o[y*w+x]=c?1:0}}return o}
+function trDark(){const k=+$('#trSens').value,key='d'+k;if(TR.cache[key])return TR.cache[key];const w=TR.rw,h=TR.rh,g=TR.gray,W1=w+1,ii=new Uint32Array(W1*(h+1));
+  for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++){s+=g[y*w+x];ii[(y+1)*W1+x+1]=ii[y*W1+x+1]+s}}
+  const r=Math.max(4,Math.round(3*TR.R)),f=1-k/100,m=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){const y0=Math.max(0,y-r),y1=Math.min(h,y+r+1);for(let x=0;x<w;x++){const x0=Math.max(0,x-r),x1=Math.min(w,x+r+1),mean=(ii[y1*W1+x1]-ii[y0*W1+x1]-ii[y1*W1+x0]+ii[y0*W1+x0])/((x1-x0)*(y1-y0)),v=g[y*w+x];m[y*w+x]=v<mean*f&&v<225?1:0}}
+  TR.cache={};TR.cache[key]=m;return m}
+function trMoore(m,w,h){let s=-1;for(let i=0;i<w*h;i++)if(m[i]){s=i;break}if(s<0)return[];
+  const dx=[1,1,0,-1,-1,-1,0,1],dy=[0,1,1,1,0,-1,-1,-1],at=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&m[y*w+x],dirOf=(a,b)=>dx.findIndex((v,i)=>v===a&&dy[i]===b);
+  let x=s%w,y=(s/w)|0,b=4;const sx=x,sy=y,out=[[x,y]];
+  for(let guard=0;guard<8*(w+h)*20;guard++){let f=false;for(let k=1;k<=8;k++){const d=(b+k)%8,nx=x+dx[d],ny=y+dy[d];if(at(nx,ny)){const pb=(b+k+7)%8;b=dirOf(x+dx[pb]-nx,y+dy[pb]-ny);x=nx;y=ny;f=true;break}}
+    if(!f||(x===sx&&y===sy))break;out.push([x,y])}return out}
+function trRDP(P,eps){if(P.length<3)return P.slice();const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const[a,b]=st.pop();let md=0,mi=-1;for(let i=a+1;i<b;i++){const d=DX.segD(P[i],P[a],P[b]);if(d>md){md=d;mi=i}}if(mi>=0&&md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
+  return P.filter((_,i)=>keep[i])}
+function trSimplify(P,eps){if(P.length<4)return P.slice();let far=0,fd=0;for(let i=1;i<P.length;i++){const d=DX.D(P[0],P[i]);if(d>fd){fd=d;far=i}}
+  return trRDP(P.slice(0,far+1),eps).slice(0,-1).concat(trRDP(P.slice(far).concat([P[0]]),eps).slice(0,-1))}
+function trAuto(mm){const w=TR.rw,h=TR.rh,R=TR.R,dark=trDark(),gp=Math.round((+$('#trGap').value||0)*R),kc='c'+gp;
+  const cl=TR.cache[kc]||(TR.cache[kc]=trDil(dark,w,h,gp)),free=new Uint8Array(w*h);for(let i=0;i<w*h;i++)free[i]=cl[i]?0:1;
+  let px=Math.round(mm[0]*R),py=Math.round(mm[1]*R),s=-1;
+  for(let r=0;r<=8&&s<0;r++)for(let j=-r;j<=r&&s<0;j++)for(let i=-r;i<=r;i++){const x=px+i,y=py+j;if(x>=0&&y>=0&&x<w&&y<h&&free[y*w+x]){s=y*w+x;break}}
+  if(s<0)return trSay('線の上をタップしたようです。パーツの内側（線と線の間）をタップしてください。');
+  let reg=flood(free,s,w,h),edge=false;for(let x=0;x<w&&!edge;x++)if(reg[x]||reg[(h-1)*w+x])edge=true;for(let y=0;y<h&&!edge;y++)if(reg[y*w]||reg[y*w+w-1])edge=true;
+  if(edge)return trSay('線の切れ目から外へあふれました。「線の切れ目を埋める」を大きくするか、「線の拾いやすさ」を上げてください。それでもだめなら「点でなぞる」で取り込めます。');
+  reg=fillHoles(reg,w,h);let cnt=0;for(let i=0;i<w*h;i++)cnt+=reg[i];if(cnt<25*R*R)return trSay('小さすぎる範囲です（文字のすき間などをタップしたかもしれません）。パーツの内側をタップしてください。');
+  const cont=trMoore(reg,w,h);if(cont.length<8)return trSay('輪郭を取れませんでした。');
+  const vis=reg.slice();let fr=[];for(let i=0;i<w*h;i++){if(!reg[i])continue;const x=i%w;if((x>0&&!reg[i-1])||(x<w-1&&!reg[i+1])||(i>=w&&!reg[i-w])||(i<w*h-w&&!reg[i+w]))fr.push(i)}
+  let add=0;const lim=Math.round(1.5*R);for(let it=0;it<gp+lim&&fr.length;it++){const nf=[],con=it>=gp;for(const i of fr){const x=i%w;for(const j of[x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=w*h||vis[j]||(con&&!dark[j]))continue;vis[j]=1;nf.push(j);if(con)add++}}fr=nf}
+  const per=DX.len(cont.concat([cont[0]])),lw=Math.max(.6,Math.min(lim,add/(per||1)));
+  let P=trSimplify(cont,.22*R).map(([x,y])=>[(x+.5)/R,(y+.5)/R]);P=offsetPoly(P,(gp+lw/2+.5)/R);P=trSimplify(P,.05);
+  const n=TR.shapes.filter(s=>s.role==='cut').length+1,sh={id:uid(),role:'cut',name:'',n:1,closed:true,pts:P,sm:P.map(()=>false)};TR.shapes.push(sh);TR.selId=sh.id;TR.selPt=-1;
+  let st=null;if($('#trStAuto').checked)st=trFindSt(P,lw/R);
+  if(st)for(const pts of st.paths)TR.shapes.push({id:uid(),role:'stitch',name:'',n:1,closed:st.closed,pts,sm:pts.map(()=>false),of:sh.id});
+  const sz=DX.bb(P);trSay(`パーツ${n}を取り込みました（${fmt(sz.x1-sz.x0,1)}×${fmt(sz.y1-sz.y0,1)}mm）。`+(st?`縫い線も見つけました（縁から約${fmt(st.d,1)}mm${st.closed?'・全周':''}）。`:$('#trStAuto').checked?'縫い線は見つかりませんでした（「点でなぞる」で縫い線を引けます。引かなければ縫い代から自動で計算します）。':''));trUI()}
+function trFindSt(cut,lwMm){const R=TR.R,w=TR.rw,h=TR.rh,kn='n'+Math.round(.35*R),near=TR.cache[kn]||(TR.cache[kn]=trDil(trDark(),w,h,Math.max(1,Math.round(.35*R)))),PC=5;
+  const hit=p=>{const x=Math.round(p[0]*R-.5),y=Math.round(p[1]*R-.5);return x>=0&&y>=0&&x<w&&y<h&&near[y*w+x]===1};let best=null;
+  for(let d=Math.max(1.5,lwMm+1.2);d<=10.01;d+=.25){const poly=offsetPoly(cut,-d);if(poly.length<3||Math.abs(DX.area(poly))<100)continue;const ring=poly.concat([poly[0]]),smp=DX.sample(ring,.4);
+    const L=[0];for(let i=1;i<smp.length;i++)L.push(L[i-1]+DX.D(smp[i-1],smp[i]));const tot=L[L.length-1],np=Math.max(1,Math.round(tot/PC)),hs=new Array(np).fill(0),ts=new Array(np).fill(0);
+    smp.forEach((p,i)=>{const k=Math.min(np-1,Math.floor(L[i]/tot*np));ts[k]++;if(hit(p))hs[k]++});
+    const rat=hs.map((v,i)=>ts[i]?v/ts[i]:0),good=rat.map(v=>v>=.3),score=rat.reduce((a,v,i)=>a+(good[i]?v:0),0);
+    if(!best||score>best.score)best={d,score,good,np,smp,L,tot,poly}}
+  if(!best)return null;const g=best.good.slice(),np=best.np;if(g.filter(Boolean).length<Math.max(4,np*.12))return null;
+  for(let i=0;i<np;i++)if(!g[i]&&g[(i+np-1)%np]&&g[(i+1)%np])g[i]=true;
+  if(g.every(Boolean))return{d:best.d,closed:true,paths:[trSimplify(best.poly,.05)]};
+  let s0=g.findIndex(v=>!v);const runs=[];let cur=null;for(let k=1;k<=np;k++){const i=(s0+k)%np;if(g[i]){if(!cur)cur=[i,i];else cur[1]=i}else if(cur){runs.push(cur);cur=null}}if(cur)runs.push(cur);
+  const paths=[];for(const[a,b]of runs){const n=(b-a+np)%np+1;if(n<4)continue;const t0=a/np*best.tot,t1=((b<a?b+np:b)+1)/np*best.tot;let pts=[];
+    if(t1<=best.tot){best.smp.forEach((p,i)=>{if(best.L[i]>=t0&&best.L[i]<=t1)pts.push(p)})}else{best.smp.forEach((p,i)=>{if(best.L[i]>=t0)pts.push(p)});best.smp.forEach((p,i)=>{if(best.L[i]>0&&best.L[i]<=t1-best.tot)pts.push(p)})}
+    const hf=pts.map(hit),i0=hf.indexOf(true),i1=hf.lastIndexOf(true);if(i0<0)continue;pts=pts.slice(i0,i1+1);
+    if(pts.length>1&&DX.len(pts)>=15)paths.push(trRDP(pts,.05))}
+  return paths.length?{d:best.d,closed:false,paths}:null}
+function trSnap(mm){if(!$('#trSnap').checked||!TR.rc)return mm;const R=TR.R,w=TR.rw,h=TR.rh,dark=trDark(),cx=mm[0]*R-.5,cy=mm[1]*R-.5,rr=Math.round(1.2*R);let bx=-1,by=-1,bd=1e18;
+  for(let j=-rr;j<=rr;j++)for(let i=-rr;i<=rr;i++){const x=Math.round(cx)+i,y=Math.round(cy)+j;if(x<0||y<0||x>=w||y>=h||!dark[y*w+x])continue;const d=(x-cx)**2+(y-cy)**2;if(d<bd&&d<=rr*rr){bd=d;bx=x;by=y}}
+  if(bx<0)return mm;const r2=Math.max(1.5,.5*R);let sx=0,sy=0,n=0;for(let j=-Math.ceil(r2);j<=Math.ceil(r2);j++)for(let i=-Math.ceil(r2);i<=Math.ceil(r2);i++){const x=bx+i,y=by+j;if(x<0||y<0||x>=w||y>=h||i*i+j*j>r2*r2||!dark[y*w+x])continue;sx+=x;sy+=y;n++}
+  return[(sx/n+.5)/R,(sy/n+.5)/R]}
+
+/* 線のデータ */
+function trPath(s){const P=s.pts,n=P.length;if(n<2)return P.slice();const sm=s.sm||[];if(!sm.some(Boolean))return s.closed?P.concat([P[0]]):P.slice();
+  const segs=s.closed?n:n-1,g=i=>s.closed?P[((i%n)+n)%n]:P[Math.max(0,Math.min(n-1,i))],out=[P[0]];
+  for(let i=0;i<segs;i++){const a=g(i),b=g(i+1),ia=i,ib=s.closed?(i+1)%n:i+1;if(!sm[ia]&&!sm[ib]){out.push(b);continue}
+    const ta=sm[ia]?[(b[0]-g(i-1)[0])/2,(b[1]-g(i-1)[1])/2]:[b[0]-a[0],b[1]-a[1]],tb=sm[ib]?[(g(i+2)[0]-a[0])/2,(g(i+2)[1]-a[1])/2]:[b[0]-a[0],b[1]-a[1]];
+    for(let k=1;k<=12;k++){const t=k/12,t2=t*t,t3=t2*t,h0=2*t3-3*t2+1,h1=t3-2*t2+t,h2=-2*t3+3*t2,h3=t3-t2;out.push([h0*a[0]+h1*ta[0]+h2*b[0]+h3*tb[0],h0*a[1]+h1*ta[1]+h2*b[1]+h3*tb[1]])}}
+  return out}
+const trPoly=s=>{const P=trPath(s);return P.length>2&&DX.D(P[0],P[P.length-1])<1e-6?P.slice(0,-1):P};
+const trSc=()=>(+$('#trScale').value||100)/100;
+function trSay(t){$('#trMsg').textContent=t;$('#trHint').dataset.msg=t;trHintUI()}
+function trCuts(){return TR.shapes.filter(s=>s.role==='cut'&&s.closed&&s.pts.length>2)}
+function trOwner(st,cuts){const q=trPath(st),m=q[Math.floor(q.length/2)];if(st.of){const c=cuts.find(c=>c.id===st.of);if(c)return c}return cuts.find(c=>{const P=trPoly(c);return DX.pip(m,P)||DX.pip(q[0],P)})||null}
+function trParts(){const k=trSc(),cuts=trCuts(),sts=TR.shapes.filter(s=>s.role==='stitch'&&s.pts.length>1),base=$('#trName').value.trim()||'取り込み型紙',r1=v=>Math.round(v*10)/10;
+  return cuts.map((s,i)=>{const P=trPoly(s).map(([x,y])=>[x*k,y*k]),b=DX.bb(P),tr=a=>DX.thin(a.map(([x,y])=>[x-b.x0,y-b.y0]),.5).map(([x,y])=>[r1(x),r1(y)]);
+    const mine=sts.filter(t=>trOwner(t,cuts)===s).map(t=>trPath(t).map(([x,y])=>[x*k,y*k])),per=DX.len(P.concat([P[0]]));
+    return{id:uid(),name:s.name||`${base} ${i+1}`,w:r1(b.x1-b.x0),h:r1(b.y1-b.y0),r:0,n:Math.max(1,Math.round(+s.n)||1),per:String(r1(per)),st:'',stv:2,sg:'A',shape:{w:r1(b.x1-b.x0),h:r1(b.y1-b.y0),hem:false,cut:tr(P),st:mine.map(tr)}}})}
+function trToParts(rep){const np=trParts();if(!np.length)return;const hasSt=np.some(p=>p.shape.st.length);
+  if(rep){parts=np;ASM={items:[],st:[],use:true};asmSave();sel=0;setPatName($('#trName').value.trim()||'取り込み型紙');patCur='';LY.res=null}else parts=parts.concat(np);
+  if(hasSt){S.stsrc='dxf';$('#sStsrc').value='dxf'}$('#sampleNote').hidden=true;renderParts();calc();renderPatSel();
+  location.hash='#calc';window.scrollTo(0,0);msg(`${np.length}パーツを${rep?'読み込みました':'追加しました'}`+(hasSt?'（縫い線は取り込んだ線を使う設定にしました）':''))}
+$('#trRep').onclick=()=>trToParts(true);$('#trApp').onclick=()=>trToParts(false);
+function trExportSet(){const k=trSc(),list=TR.shapes.filter(s=>s.role!=='ignore'&&s.pts.length>1).map(s=>({s,P:(s.closed?trPoly(s):trPath(s)).map(([x,y])=>[x*k,y*k])}));if(!list.length)return null;return{list,b:DX.bb(list.flatMap(o=>o.P))}}
+const trFile=()=>($('#trName').value.trim()||'型紙').replace(/[\\/:*?"<>|]/g,'_');
+$('#trDxf').onclick=()=>{const E=trExportSet();if(!E)return;const{list,b}=E,f=v=>v.toFixed(3),L=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','70','2'];
+  for(const[n,c]of[['CUT','7'],['STITCH','2']])L.push('0','LAYER','2',n,'70','0','62',c,'6','CONTINUOUS');L.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES');
+  for(const{s,P}of list){const lay=s.role==='cut'?'CUT':'STITCH';L.push('0','POLYLINE','8',lay,'66','1','70',s.closed?'1':'0','10','0','20','0','30','0');for(const[x,y]of P)L.push('0','VERTEX','8',lay,'10',f(x-b.x0),'20',f(b.y1-y),'30','0');L.push('0','SEQEND','8',lay)}
+  L.push('0','ENDSEC','0','EOF');dl(trFile()+'.dxf',new Blob([L.join('\r\n')+'\r\n'],{type:'application/dxf'}))};
+$('#trSvg').onclick=()=>{const E=trExportSet();if(!E)return;const{list,b}=E,m=10,W=b.x1-b.x0+2*m,H=b.y1-b.y0+2*m+14,f=v=>v.toFixed(2),pt=(+S.pitch||4);
+  const body=list.map(({s,P})=>`<path d="${P.map(([x,y],i)=>(i?'L':'M')+f(x-b.x0+m)+' '+f(y-b.y0+m)).join('')}${s.closed?'Z':''}" fill="none" stroke="${s.role==='cut'?'#000':'#666'}" stroke-width="${s.role==='cut'?.3:.25}"${s.role==='cut'?'':` stroke-dasharray="${f(pt*.6)} ${f(pt*.4)}"`}/>`).join('\n'),y0=H-8;
+  const svg=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="0 0 ${f(W)} ${f(H)}">\n${body}\n<path d="M${m} ${y0}h50M${m} ${y0-2}v4M${m+50} ${y0-2}v4" stroke="#000" stroke-width=".3" fill="none"/><text x="${m+53}" y="${y0+1.5}" font-size="4" font-family="sans-serif">50mm（印刷したら測って確認）</text>\n</svg>`;
+  dl(trFile()+'.svg',new Blob([svg],{type:'image/svg+xml'}))};
+$('#trBack').onclick=()=>{if(TR.shapes.length&&!confirm('基準を合わせ直すと、取り込んだ線は消えます。よろしいですか？'))return;TR.shapes=[];TR.cur=null;trShow('cal')};
+
+/* 画面 */
+const trv=$('#trv'),tvx=trv.getContext('2d');
+function trSize(){const r=$('#trWrap').getBoundingClientRect(),d=devicePixelRatio||1;trv.width=Math.max(1,Math.round(r.width*d));trv.height=Math.max(1,Math.round(r.height*d))}
+function trFit(all){if(!TR.rc)return;const r=$('#trWrap').getBoundingClientRect(),f=!all&&TR.fb||{x0:0,y0:0,x1:TR.rw/TR.R,y1:TR.rh/TR.R},W=f.x1-f.x0,H=f.y1-f.y0,s=Math.min(r.width/W,r.height/H)*.98;TR.V={s,ox:(r.width-W*s)/2-f.x0*s,oy:(r.height-H*s)/2-f.y0*s};trDraw()}
+function trZoom(f,c){const V=TR.V,r=$('#trWrap').getBoundingClientRect();c=c||[r.width/2,r.height/2];const s=Math.max(.2,Math.min(80,V.s*f)),mx=(c[0]-V.ox)/V.s,my=(c[1]-V.oy)/V.s;TR.V={s,ox:c[0]-mx*s,oy:c[1]-my*s};trDraw()}
+$('#trZin').onclick=()=>trZoom(1.5);$('#trZout').onclick=()=>trZoom(1/1.5);$('#trFit').onclick=()=>{TR.fitAll=!TR.fitAll;trFit(TR.fitAll);$('#trFit').textContent=TR.fitAll?'型紙の範囲を表示':'写真全体を表示'};$('#trDim').onchange=()=>trDraw();
+new ResizeObserver(()=>{if(!$('#trEd').hidden&&TR.rc){const old=trv.width;trSize();if(!old||old<4)trFit();else trDraw()}}).observe($('#trWrap'));
+const trScr=p=>[p[0]*TR.V.s+TR.V.ox,p[1]*TR.V.s+TR.V.oy],trMM=p=>[(p[0]-TR.V.ox)/TR.V.s,(p[1]-TR.V.oy)/TR.V.s];
+function trDraw(){if(!TR.rc)return;const d=devicePixelRatio||1,V=TR.V,c=tvx,dk=matchMedia('(prefers-color-scheme: dark)').matches;c.setTransform(1,0,0,1,0,0);c.fillStyle=dk?'#120d0a':'#e9e4de';c.fillRect(0,0,trv.width,trv.height);
+  c.setTransform(d*V.s/TR.R,0,0,d*V.s/TR.R,d*V.ox,d*V.oy);c.imageSmoothingEnabled=V.s/TR.R<2;c.drawImage(TR.rc,0,0);
+  c.setTransform(d,0,0,d,0,0);if($('#trDim').checked){c.fillStyle='rgba(255,255,255,.55)';const a=trScr([0,0]);c.fillRect(a[0],a[1],TR.rw/TR.R*V.s,TR.rh/TR.R*V.s)}
+  const line=(P,cl)=>{c.beginPath();P.forEach((p,i)=>{const q=trScr(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});if(cl)c.closePath()},cuts=trCuts();
+  for(const s of TR.shapes){const on=s.id===TR.selId,P=trPath(s);if(P.length<2)continue;
+    if(s.role==='cut'){line(P,s.closed);if(s.closed){c.fillStyle='rgba(232,89,12,.16)';c.fill()}c.lineWidth=on?4:2.6;c.strokeStyle='rgba(255,255,255,.85)';c.stroke();c.lineWidth=on?2.6:1.8;c.strokeStyle='#e8590c';c.stroke()}
+    else{line(P,s.closed);c.setLineDash([6,4]);c.lineWidth=on?4:3;c.strokeStyle='rgba(36,23,15,.65)';c.stroke();c.lineWidth=on?2.4:1.8;c.strokeStyle=s.role==='stitch'?'#f0c02f':'#9a9a9a';c.stroke();c.setLineDash([])}}
+  cuts.forEach((s,i)=>{const b=DX.bb(s.pts),q=trScr([(b.x0+b.x1)/2,(b.y0+b.y1)/2]);c.font='700 15px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.strokeStyle='#fff';c.strokeText(String(i+1),q[0],q[1]);c.fillStyle='#b3261e';c.fillText(String(i+1),q[0],q[1])});
+  const hs=[TR.cur,TR.tool==='sel'||TR.tool==='pt'?TR.shapes.find(s=>s.id===TR.selId):null].filter(Boolean);
+  for(const s of hs){if(s===TR.cur&&s.pts.length){line(trPath(s),false);c.lineWidth=2.4;c.strokeStyle=s.role==='cut'?'#e8590c':'#f0c02f';c.stroke()}
+    const many=s.pts.length>30;s.pts.forEach((p,i)=>{const q=trScr(p),r=i===TR.selPt&&s!==TR.cur?7:many?3.5:5.5;c.beginPath();if(s.sm&&s.sm[i])c.arc(q[0],q[1],r,0,7);else c.rect(q[0]-r,q[1]-r,2*r,2*r);c.fillStyle=i===TR.selPt&&s!==TR.cur?'#f0c02f':'#fff';c.fill();c.lineWidth=1.5;c.strokeStyle='#3b2317';c.stroke()})}
+  if(TR.meas.length){const a=trScr(TR.meas[0]);c.fillStyle='#1c7ed6';c.beginPath();c.arc(a[0],a[1],4,0,7);c.fill();if(TR.meas.length>1){const b=trScr(TR.meas[1]),L=DX.D(TR.meas[0],TR.meas[1])*trSc();c.lineWidth=2;c.strokeStyle='#1c7ed6';c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.beginPath();c.arc(b[0],b[1],4,0,7);c.fill();
+    const t=fmt(L,1)+' mm';c.font='700 15px system-ui,sans-serif';c.textAlign='center';c.textBaseline='bottom';c.lineWidth=4;c.strokeStyle='#fff';const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2-6;c.strokeText(t,mx,my);c.fillStyle='#1c7ed6';c.fillText(t,mx,my)}}}
+const TRH={auto:'パーツの内側（裁断線の内側）をタップすると、裁断線を自動で拾います。点線の縫い線も見つかれば一緒に入ります。',pt:'線の上を順にタップして点を打ちます（線に吸い付きます）。最初の点をタップすると閉じます。カーブは「次に打つ点」を曲線にすると、なめらかにつながります。',sel:'線をタップして選びます。選んだ線の点はドラッグで動かせます。選んだ線の上をタップすると点を追加します。',meas:'2点をタップすると長さを表示します。定規の別の目盛りや、型紙に書いてある寸法と合っているか確かめられます。'};
+function trHintUI(){$('#trHint').textContent=TRH[TR.tool]+' 下絵はドラッグで移動、ピンチ（パソコンはホイール）で拡大縮小。'}
+function trUI(){document.querySelectorAll('[data-tt]').forEach(b=>b.classList.toggle('on',b.dataset.tt===TR.tool));$('#trDrawBtns').hidden=!TR.cur;
+  const s=TR.shapes.find(x=>x.id===TR.selId),cuts=trCuts(),k=trSc();$('#trSelBox').hidden=!s;
+  if(s){$('#trSelRole').value=s.role;$('#trSelName').value=s.name||'';$('#trSelN').value=s.n||1;$('#trSelName').disabled=$('#trSelN').disabled=s.role!=='cut';
+    const P=trPath(s),L=DX.len(P)*k,b=DX.bb(P);$('#trSelInfo').textContent=(s.role==='cut'?`裁断線 ${cuts.indexOf(s)+1}`:s.role==='stitch'?'縫い線':'使わない線')+`：${fmt((b.x1-b.x0)*k,1)}×${fmt((b.y1-b.y0)*k,1)}mm・線の長さ ${fmt(L,1)}mm・点 ${s.pts.length}個`+(s.closed?'':'（開いた線）');
+    $('#trPtDel').disabled=$('#trPtTog').disabled=TR.selPt<0||TR.selPt>=s.pts.length}
+  $('#trList').innerHTML=TR.shapes.length?'<table><thead><tr><th>線</th><th>名前</th><th class="n">大きさ mm</th><th class="n">枚数</th></tr></thead><tbody>'+TR.shapes.map(s=>{const P=trPath(s),b=DX.bb(P),i=cuts.indexOf(s),own=s.role==='stitch'?trOwner(s,cuts):null;
+      return`<tr data-sid="${esc(s.id)}"${s.id===TR.selId?' class="sel"':''} style="cursor:pointer"><td>${s.role==='cut'?`<b>裁断線 ${i+1}</b>`:s.role==='stitch'?`縫い線${own?`（${cuts.indexOf(own)+1}の中）`:''}`:'使わない'}</td><td>${s.role==='cut'?esc(s.name||'（自動）'):''}</td><td class="n">${s.role==='cut'?`${fmt((b.x1-b.x0)*k,1)}×${fmt((b.y1-b.y0)*k,1)}`:fmt(DX.len(P)*k,0)+'（長さ）'}</td><td class="n">${s.role==='cut'?esc(s.n||1):''}</td></tr>`}).join('')+'</tbody></table>':'<p class="note">まだ線がありません。</p>';
+  const nc=cuts.length;$('#trRep').disabled=$('#trApp').disabled=!nc;$('#trDxf').disabled=$('#trSvg').disabled=!TR.shapes.some(s=>s.role!=='ignore');
+  $('#trStep').textContent=nc?`③ 裁断線 ${nc}パーツ。よければ「パーツ表」へ送ってください`:'② パーツの内側をタップして輪郭を取り込む';
+  $('#trSub').textContent=TR.note+`（${fmt(TR.rw/TR.R,0)}×${fmt(TR.rh/TR.R,0)}mm の範囲）`;trHintUI();trDraw()}
+$('#trList').addEventListener('click',e=>{const tr=e.target.closest('[data-sid]');if(!tr)return;TR.selId=tr.dataset.sid;TR.selPt=-1;if(TR.tool!=='sel')TR.tool='sel';trUI()});
+$('#trTools').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(!b)return;if(TR.cur&&b.dataset.tt!=='pt')trFinish(false,true);TR.tool=b.dataset.tt;if(TR.tool!=='meas')TR.meas=[];$('#trHint').dataset.msg='';trUI()});
+$('#trSens').addEventListener('input',e=>{$('#trSensV').textContent=e.target.value});
+$('#trSelRole').onchange=e=>{const s=TR.shapes.find(x=>x.id===TR.selId);if(s){s.role=e.target.value;trUI()}};
+$('#trSelName').oninput=e=>{const s=TR.shapes.find(x=>x.id===TR.selId);if(s){s.name=e.target.value;trUIsoft()}};
+$('#trSelN').oninput=e=>{const s=TR.shapes.find(x=>x.id===TR.selId);if(s){s.n=Math.max(1,Math.round(+e.target.value)||1);trUIsoft()}};
+let trSoftT;function trUIsoft(){clearTimeout(trSoftT);trSoftT=setTimeout(()=>{const a=document.activeElement;trUI();if(a&&a.id)$('#'+a.id).focus()},400)}
+$('#trScale').oninput=()=>trUIsoft();
+$('#trShDel').onclick=()=>{TR.shapes=TR.shapes.filter(s=>s.id!==TR.selId&&s.of!==TR.selId);TR.selId=null;TR.selPt=-1;trUI()};
+$('#trPtDel').onclick=()=>{const s=TR.shapes.find(x=>x.id===TR.selId);if(!s||TR.selPt<0)return;if(s.pts.length<=(s.closed?3:2))return trSay('これ以上点を減らせません。線ごと消すときは「この線を消す」を押してください。');s.pts.splice(TR.selPt,1);s.sm.splice(TR.selPt,1);TR.selPt=-1;trUI()};
+$('#trPtTog').onclick=()=>{const s=TR.shapes.find(x=>x.id===TR.selId);if(!s||TR.selPt<0)return;s.sm[TR.selPt]=!s.sm[TR.selPt];trUI()};
+function trFinish(close,quiet){const s=TR.cur;TR.cur=null;if(!s)return;const need=close?3:2;if(s.pts.length<need){if(!quiet)trSay('点が足りません。');trUI();return}s.closed=close;TR.shapes.push(s);TR.selId=s.id;TR.selPt=-1;if(!quiet)trSay(s.role==='cut'?'裁断線を追加しました。':'縫い線を追加しました。');trUI()}
+$('#trClose').onclick=()=>trFinish(true);$('#trOpen').onclick=()=>trFinish(false);$('#trCancel').onclick=()=>{TR.cur=null;trUI()};
+$('#trUndoPt').onclick=()=>{if(!TR.cur)return;TR.cur.pts.pop();TR.cur.sm.pop();if(!TR.cur.pts.length)TR.cur=null;trUI()};
+function trHitShape(p){let best=null,bd=12;for(const s of TR.shapes){const P=trPath(s).map(trScr);for(let i=1;i<P.length;i++){const d=DX.segD(p,P[i-1],P[i]);if(d<bd){bd=d;best=s}}}
+  if(!best){const m=trMM(p);best=trCuts().filter(s=>DX.pip(m,trPoly(s))).sort((a,b)=>Math.abs(DX.area(trPoly(a)))-Math.abs(DX.area(trPoly(b))))[0]||null}return best}
+function trHitHandle(p){for(const s of[TR.cur,TR.shapes.find(x=>x.id===TR.selId)]){if(!s)continue;if(s!==TR.cur&&TR.tool!=='sel'&&TR.tool!=='pt')continue;const R=s.pts.length>30?10:16;let bi=-1,bd=R;s.pts.forEach((q,i)=>{const d=DX.D(p,trScr(q));if(d<bd){bd=d;bi=i}});if(bi>=0)return{s,i:bi}}return null}
+function trTap(p){const mm=trMM(p);
+  if(TR.tool==='auto'){trAuto(mm);return}
+  if(TR.tool==='meas'){const q=trSnap(mm);TR.meas=TR.meas.length===1?[TR.meas[0],q]:[q];trDraw();if(TR.meas.length===2)trSay(`長さ ${fmt(DX.D(TR.meas[0],TR.meas[1])*trSc(),1)} mm`);return}
+  if(TR.tool==='pt'){if(!TR.cur){TR.cur={id:uid(),role:$('#trRole').value,name:'',n:1,closed:false,pts:[],sm:[]};TR.selId=null}TR.cur.pts.push(trSnap(mm));TR.cur.sm.push($('#trPtType').value==='s');trUI();return}
+  const s=TR.shapes.find(x=>x.id===TR.selId);if(s){const P=s.pts.map(trScr),n=P.length,segs=s.closed?n:n-1;let bi=-1,bd=10;for(let i=0;i<segs;i++){const d=DX.segD(p,P[i],P[(i+1)%n]);if(d<bd){bd=d;bi=i}}
+    if(bi>=0){s.pts.splice(bi+1,0,trSnap(mm));s.sm.splice(bi+1,0,!!(s.sm[bi]||s.sm[(bi+1)%n]));TR.selPt=bi+1;trUI();return}}
+  const h=trHitShape(p);TR.selId=h?h.id:null;TR.selPt=-1;trUI()}
+const trXY=e=>{const r=trv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+trv.addEventListener('pointerdown',e=>{if(!TR.rc)return;e.preventDefault();try{trv.setPointerCapture(e.pointerId)}catch(_){}const p=trXY(e);TR.ptrs.set(e.pointerId,p);
+  if(TR.ptrs.size===2){const[a,b]=[...TR.ptrs.values()];TR.gest={t:'pinch',d0:DX.D(a,b)||1,c0:[(a[0]+b[0])/2,(a[1]+b[1])/2],V0:{...TR.V}};return}if(TR.ptrs.size>2)return;
+  const h=TR.tool==='sel'||TR.tool==='pt'?trHitHandle(p):null;
+  if(h&&!(TR.tool==='pt'&&h.s===TR.cur&&h.i===0&&TR.cur.pts.length>=3)){TR.gest={t:'pt',s:h.s,i:h.i,p0:p,moved:false};if(h.s!==TR.cur){TR.selId=h.s.id;TR.selPt=h.i;trUI()}return}
+  TR.gest={t:'tap',p0:p,V0:{...TR.V},moved:false}});
+trv.addEventListener('pointermove',e=>{if(!TR.ptrs.has(e.pointerId))return;const p=trXY(e);TR.ptrs.set(e.pointerId,p);const g=TR.gest;if(!g)return;
+  if(g.t==='pinch'&&TR.ptrs.size>=2){const[a,b]=[...TR.ptrs.values()],c=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(.2,Math.min(80,g.V0.s*DX.D(a,b)/g.d0)),mx=(g.c0[0]-g.V0.ox)/g.V0.s,my=(g.c0[1]-g.V0.oy)/g.V0.s;TR.V={s,ox:c[0]-mx*s,oy:c[1]-my*s};trDraw();return}
+  if(g.t==='tap'&&DX.D(p,g.p0)>6){g.t='pan';g.moved=true}
+  if(g.t==='pan'){TR.V={...TR.V,ox:g.V0.ox+p[0]-g.p0[0],oy:g.V0.oy+p[1]-g.p0[1]};trDraw();return}
+  if(g.t==='pt'){if(!g.moved&&DX.D(p,g.p0)<3)return;g.moved=true;g.s.pts[g.i]=trMM(p);trDraw()}});
+function trUp(e){if(!TR.ptrs.has(e.pointerId))return;const p=trXY(e);TR.ptrs.delete(e.pointerId);const g=TR.gest;if(!g)return;
+  if(g.t==='pinch'){if(!TR.ptrs.size)TR.gest=null;return}TR.gest=null;if(e.type==='pointercancel')return;
+  if(g.t==='tap')trTap(p);else if(g.t==='pt'){if(g.moved)g.s.pts[g.i]=trSnap(trMM(p));trUI()}}
+trv.addEventListener('pointerup',trUp);trv.addEventListener('pointercancel',trUp);
+trv.addEventListener('pointerdown',e=>{if(TR.tool==='pt'&&TR.cur&&TR.cur.pts.length>=3&&TR.ptrs.size===1&&DX.D(trXY(e),trScr(TR.cur.pts[0]))<16){TR.gest=null;TR.ptrs.delete(e.pointerId);trFinish(true)}});
+trv.addEventListener('wheel',e=>{if(!TR.rc)return;e.preventDefault();trZoom(Math.exp(-e.deltaY*.0015),trXY(e))},{passive:false});
 
 /* ---------- 起動 ---------- */
 if(!isSample)$('#sampleNote').hidden=true;
